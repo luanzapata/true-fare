@@ -1,23 +1,23 @@
 # TrueFare
 
-Painel diário para motoristas de Uber e 99 calcularem o ganho limpo: quanto sobra de verdade no fim do dia.
+A daily dashboard for Uber and 99 drivers to see their real take-home pay: how much is actually left at the end of the day.
 
-## O que faz
+## Features
 
-- Escolha do carro numa lista dos modelos mais usados em app (o consumo já vem preenchido).
-- Aba **Hoje**: ganho, km e horas de cada app, combustível (comum ou aditivado), preço do litro, km/L, manutenção e extras. O ganho limpo aparece na hora.
-- Aba **Mês**: total limpo do mês, média por dia, ganho por hora e lista dos dias salvos.
-- Aba **Comparar**: Uber x 99 em ganho limpo por hora e por km, no dia ou no mês.
+- Pick your car from a list of the models most used by ride-hailing drivers (fuel economy comes pre-filled).
+- **Today** tab: earnings, km and hours for each app, fuel type (regular or premium), price per liter, km/L, maintenance and extras. Net earnings update as you type.
+- **Month** tab: total net for the month, daily average, net per hour and the list of saved days.
+- **Compare** tab: Uber vs 99 by net earnings per hour and per km, for the day or the month.
 
-## Como a conta é feita
+## How it's calculated
 
 ```
-combustível = km rodados ÷ km/L × preço do litro
-limpo       = ganhos − combustível − manutenção − extras
+fuel = km driven ÷ km/L × price per liter
+net  = earnings − fuel − maintenance − extras
 ```
 
-O combustível de cada app é dividido pelos km rodados nele. Manutenção e extras são divididos pelo ganho de cada app.
+Fuel cost is split between apps by the km driven on each. Maintenance and extras are split by each app's earnings.
 
-## Como usar
+## How to use
 
-É um único arquivo, `index.html`. Abra no navegador do computador ou do celular. Fora do Claude, os dias ficam salvos no próprio navegador.
+It's a single file, `index.html`. Open it in a browser on your computer or phone. Outside Claude, your saved days are stored in that browser.
