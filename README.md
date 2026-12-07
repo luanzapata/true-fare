@@ -2,12 +2,15 @@
 
 A daily dashboard for Uber and 99 drivers to see their real take-home pay: how much is actually left at the end of the day.
 
+Built with **TypeScript** and **Vite**, no UI framework. The business logic is pure functions covered by unit tests with **Vitest**.
+
 ## Features
 
 - Pick your car from a list of the models most used by ride-hailing drivers (fuel economy comes pre-filled).
 - **Today** tab: earnings, km and hours for each app, fuel type (regular or premium), price per liter, km/L, maintenance and extras. Net earnings update as you type.
 - **Month** tab: total net for the month, daily average, net per hour and the list of saved days.
 - **Compare** tab: Uber vs 99 by net earnings per hour and per km, for the day or the month.
+- Mobile-first. Saved days stay on the device (localStorage).
 
 ## How it's calculated
 
@@ -18,6 +21,48 @@ net  = earnings − fuel − maintenance − extras
 
 Fuel cost is split between apps by the km driven on each. Maintenance and extras are split by each app's earnings.
 
-## How to use
+## Getting started
 
-It's a single file, `index.html`. Open it in a browser on your computer or phone. Outside Claude, your saved days are stored in that browser.
+Requires Node.js 22+.
+
+```bash
+npm install
+npm run dev        # local dev server
+npm test           # unit tests
+npm run build      # production build in dist/
+npm run preview    # serve the build
+```
+
+## Project structure
+
+```
+index.html              page shell (top bar, car picker, main view)
+src/
+  main.ts               entry point: app state, events, startup
+  core/                 pure logic, no DOM (fully unit tested)
+    calc.ts             daily net, monthly summary, Uber vs 99 comparison
+    fuel.ts             fuel types, default prices, km/L lookup
+    cars.ts             car list and accent-insensitive search
+    dates.ts            date keys and labels (pt-BR)
+    format.ts           currency/number formatting, HTML escaping
+    number.ts           parsing of user-typed numbers ("12,5")
+    types.ts            shared types
+  storage/
+    types.ts            Store interface
+    local.ts            localStorage implementation (works in any browser)
+    claude.ts           optional sync when running as a Claude artifact
+  ui/
+    state.ts            app state and the day being edited
+    tabs.ts             Today / Month / Compare screens
+    fields.ts           form field builders
+    carPicker.ts        car search list
+    dom.ts              small DOM helpers
+  styles/main.css       dark burgundy theme
+tests/                  Vitest unit tests
+```
+
+## Design decisions
+
+- **Logic separated from the screens.** Everything in `src/core` is a pure function that receives data and returns numbers, so it can be tested without a browser.
+- **Storage behind an interface.** The app always saves to `localStorage`. When it runs inside Claude as an artifact it also syncs to the artifact database, using the same `Store` interface. Storage keys are unchanged from the first version, so existing saved days keep working.
+- **No framework.** The UI is three small screens; plain TypeScript and template strings keep the bundle around 12 KB of JavaScript.
