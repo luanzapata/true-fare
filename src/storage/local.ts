@@ -1,0 +1,49 @@
+import type { CarConfig, Day, Days } from '../core/types';
+import type { LocalStore } from './types';
+
+// Key names kept from the first version so drivers don't lose saved data.
+const DAYS_KEY = 'gl4_dias';
+const CONFIG_KEY = 'gl4_cfg';
+
+type KV = Pick<Storage, 'getItem' | 'setItem'>;
+
+function read<T>(kv: KV, key: string): T | null {
+  try {
+    return JSON.parse(kv.getItem(key) || 'null') as T | null;
+  } catch {
+    return null;
+  }
+}
+
+function write(kv: KV, key: string, value: unknown): void {
+  try {
+    kv.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage full or blocked (private mode): the app keeps working in memory.
+  }
+}
+
+/** Saves everything in the browser's localStorage. */
+export function createLocalStore(kv: KV = globalThis.localStorage): LocalStore {
+  return {
+    loadConfig() {
+      const cfg = read<CarConfig>(kv, CONFIG_KEY);
+      return cfg && cfg.id ? cfg : null;
+    },
+    loadDays() {
+      const days = read<Days>(kv, DAYS_KEY);
+      return days && typeof days === 'object' ? days : {};
+    },
+    saveDays(days) {
+      write(kv, DAYS_KEY, days);
+    },
+    async saveConfig(cfg) {
+      write(kv, CONFIG_KEY, cfg);
+    },
+    async saveDay(key: string, day: Day) {
+      const days = read<Days>(kv, DAYS_KEY) || {};
+      days[key] = day;
+      write(kv, DAYS_KEY, days);
+    },
+  };
+}

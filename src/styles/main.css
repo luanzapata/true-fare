@@ -1,0 +1,86 @@
+/* TrueFare: dark burgundy theme, Sora font, mobile-first app with bottom tabs. */
+
+:root {
+  --bg: #150508;
+  --card: #230a11;
+  --card2: #311018;
+  --field: #18060b;
+  --ink: #fdecef;
+  --mut: #b88d99;
+  --line: #45172a;
+  --c: #ff4d6d; /* accent */
+  --onc: #24040b; /* text on accent */
+  --bar: #371020; /* floating total bar */
+  --bari: #fff;
+  --barm: #b88d99;
+  --tab: #18060b; /* bottom tab bar */
+  --tabon: #ff4d6d;
+  --red: #ffb199; /* negative values */
+  --r: 16px;
+  color-scheme: dark;
+}
+
+/* ---------- base ---------- */
+* { box-sizing: border-box; min-width: 0 }
+[hidden] { display: none !important }
+body { margin: 0; font: 16px/1.5 Sora, system-ui, sans-serif; overflow-x: clip; min-height: 100vh; background: var(--bg); color: var(--ink) }
+input, select { width: 100%; font-size: 16px; font-family: inherit; padding: 10px 12px; min-height: 46px; border: 1px solid var(--line); border-radius: var(--r); background: var(--field); color: var(--ink) }
+input:focus, select:focus, button:focus-visible { outline: 2px solid var(--c); outline-offset: 1px }
+label { display: block; font-size: 13px; color: var(--mut) }
+label input, label select { margin-top: 4px }
+button { font-size: 15px; font-weight: 600; font-family: inherit; min-height: 44px; padding: 0 16px; border-radius: var(--r); border: 0; background: var(--card2); color: var(--ink); cursor: pointer }
+h1 { font-size: clamp(26px, 4vw, 34px); line-height: 1.1; margin: 12px 0 16px; text-wrap: balance }
+.neg { color: var(--red) !important }
+.g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+.g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+@media (max-width: 360px) { .g3 { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+.msg { font-size: 14px; color: var(--mut); text-align: center; margin: 8px 0 0; min-height: 21px }
+
+/* ---------- page and top bar ---------- */
+.w {
+  max-width: 480px;
+  margin: auto;
+  padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) calc(180px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+}
+.bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap }
+.logo { font-weight: 700; font-size: 18px; display: flex; align-items: center; gap: 8px }
+.logo i { width: 10px; height: 10px; border-radius: 50%; background: var(--c) }
+.chip { border: 1px solid var(--line); background: var(--card); border-radius: 999px; min-height: 38px; padding: 0 14px; font-size: 14px }
+.chip span { color: var(--mut); margin-right: 6px; font-weight: 500 }
+
+/* ---------- car picker ---------- */
+.busca input { font-size: 18px; min-height: 54px; max-width: 640px }
+.cars { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px }
+.cars button { width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line); padding: 14px 16px; min-height: 58px; font-size: 16px }
+.cars small { display: block; color: var(--mut); font-weight: 400; font-size: 13px }
+
+/* ---------- bottom tabs ---------- */
+.a-tabs { position: fixed; left: 0; right: 0; bottom: 0; background: var(--tab); border-top: 1px solid var(--line); display: flex; justify-content: center; z-index: 10; padding-bottom: env(safe-area-inset-bottom) }
+.a-tabs div { display: flex; max-width: 480px; width: 100% }
+.a-tabs button { flex: 1; -webkit-tap-highlight-color: transparent; background: none; border-radius: 0; min-height: 62px; font-size: 13px; color: var(--mut); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 700 }
+.a-tabs button svg { width: 22px; height: 22px }
+.a-tabs button[aria-pressed=true] { color: var(--tabon) }
+
+/* ---------- floating net total (Today tab) ---------- */
+.a-float { position: fixed; left: 0; right: 0; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 9; display: flex; justify-content: center; padding: 0 12px 10px; pointer-events: none }
+.a-float div { max-width: 456px; width: 100%; background: var(--bar); color: var(--bari); border-radius: 16px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; pointer-events: auto; box-shadow: 0 10px 30px rgba(0, 0, 0, .25) }
+.a-float b { font-size: 26px; font-weight: 800; white-space: nowrap }
+.a-float small { display: block; color: var(--barm); font-size: 12px }
+.a-float button { background: var(--bari); color: var(--bar); min-height: 44px; font-weight: 800 }
+
+/* ---------- sections, rows and big numbers ---------- */
+.a-h { font-size: 30px; font-weight: 800; margin: 6px 0 14px }
+.a-sec { background: var(--card); border-radius: 16px; padding: 14px; margin-bottom: 10px }
+.a-sec h3 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; gap: 8px }
+.a-pill { display: inline-block; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 6px }
+.a-big { font-size: 46px; font-weight: 800; line-height: 1; margin: 6px 0; white-space: nowrap }
+.a-row { display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--line) }
+
+/* ---------- Compare tab ---------- */
+.seg { display: inline-flex; background: var(--card2); border-radius: 10px; padding: 3px }
+.seg button { min-height: 32px; padding: 0 12px; font-size: 13px; background: transparent; color: var(--mut) }
+.seg button[aria-pressed=true] { background: var(--card); color: var(--ink) }
+.a-vs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+.a-vs > div { background: var(--card); border-radius: 16px; padding: 14px; border: 2px solid transparent }
+.a-vs > div.win { border-color: var(--c) }
+.a-vs b { display: block; font-size: 26px; font-weight: 800; white-space: nowrap }
