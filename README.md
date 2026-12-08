@@ -6,6 +6,14 @@ A daily dashboard for Uber and 99 drivers to see their real take-home pay: how m
 
 Built with **TypeScript** and **Vite**, no UI framework. The business logic is pure functions covered by unit tests with **Vitest**.
 
+## Screenshots
+
+| Today | Month | Compare | Summary |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/today.png" alt="Today tab" width="200"> | <img src="docs/screenshots/month.png" alt="Month tab" width="200"> | <img src="docs/screenshots/compare.png" alt="Compare tab" width="200"> | <img src="docs/screenshots/summary.png" alt="Summary tab" width="200"> |
+
+_Sample data. The app is in Brazilian Portuguese._
+
 ## Features
 
 - Pick your car from a list of the models most used by ride-hailing drivers (fuel economy comes pre-filled).
