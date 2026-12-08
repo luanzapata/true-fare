@@ -5,6 +5,7 @@ import { today } from '../core/dates';
 
 export type Tab = 'hoje' | 'mes' | 'cmp';
 export type Period = 'dia' | 'mes';
+export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 /** Day form fields that hold numbers. */
 export const DAY_FIELDS = ['uG', 'uK', 'uH', 'nG', 'nK', 'nH', 'dPr', 'dKml', 'dMan', 'dOut'] as const;
@@ -20,10 +21,19 @@ export const state = {
   tab: 'hoje' as Tab,
   /** Period used by the Compare tab. */
   per: 'mes' as Period,
+  /** Shown on the save button. Goes back to idle when the form changes. */
+  save: 'idle' as SaveStatus,
+  /** Warning shown next to the save button. */
+  note: '',
 };
 
 /** The chosen car (only call after one was picked). */
 export const car = (): CarConfig => state.cfg!;
+
+export function setSave(status: SaveStatus, note = ''): void {
+  state.save = status;
+  state.note = note;
+}
 
 /** Loads a saved day into the form, or starts a blank one. */
 export function loadDraft(key: string = today()): void {
@@ -32,6 +42,7 @@ export function loadDraft(key: string = today()): void {
   DAY_FIELDS.forEach((f) => (draft[f] = d && d[f] ? d[f] : ''));
   draft.dPr = d?.dPr || priceOf(draft.dComb, state.cfg);
   state.draft = draft;
+  setSave('idle');
 }
 
 export const draftResult = () => calcDay(state.draft, car());

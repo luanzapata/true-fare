@@ -16,8 +16,12 @@ function read<T>(kv: KV, key: string): T | null {
 }
 
 function write(kv: KV, key: string, value: unknown): void {
+  kv.setItem(key, JSON.stringify(value));
+}
+
+function tryWrite(kv: KV, key: string, value: unknown): void {
   try {
-    kv.setItem(key, JSON.stringify(value));
+    write(kv, key, value);
   } catch {
     // Storage full or blocked (private mode): the app keeps working in memory.
   }
@@ -35,11 +39,12 @@ export function createLocalStore(kv: KV = globalThis.localStorage): LocalStore {
       return days && typeof days === 'object' ? days : {};
     },
     saveDays(days) {
-      write(kv, DAYS_KEY, days);
+      tryWrite(kv, DAYS_KEY, days);
     },
     async saveConfig(cfg) {
-      write(kv, CONFIG_KEY, cfg);
+      tryWrite(kv, CONFIG_KEY, cfg);
     },
+    /** Rejects when the device can't save, so the driver is told. */
     async saveDay(key: string, day: Day) {
       const days = read<Days>(kv, DAYS_KEY) || {};
       days[key] = day;

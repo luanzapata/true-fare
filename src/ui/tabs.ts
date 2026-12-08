@@ -1,9 +1,9 @@
 import { compareApps, type Comparison } from '../core/calc';
 import { dayLabel } from '../core/dates';
 import { money, moneyShort } from '../core/format';
-import { dateField, fuelSelect, numberField as field } from './fields';
+import { dateField, fuelSelect, hoursFields, numberField as field } from './fields';
 import { out } from './dom';
-import { draftResult, monthSummary, state, type Tab } from './state';
+import { draftResult, monthSummary, state, type SaveStatus, type Tab } from './state';
 
 const ICONS: Record<Tab, string> = {
   hoje: '<path d="M4 6h16M4 12h16M4 18h10"/>',
@@ -15,6 +15,8 @@ const TABS: [Tab, string][] = [
   ['mes', 'Mês'],
   ['cmp', 'Comparar'],
 ];
+
+const SAVE_LABELS: Record<SaveStatus, string> = { idle: 'Salvar', saving: 'Salvando…', saved: 'Salvo ✓', error: 'Tentar de novo' };
 
 function tabBar(): string {
   const buttons = TABS.map(
@@ -30,12 +32,11 @@ const periodToggle = () =>
 /* ---------- Hoje: daily form + floating net total ---------- */
 const todayHtml = () => `<div class="a-h">Hoje</div><form data-form novalidate>
       <div class="a-sec">${dateField()}</div>
-      <div class="a-sec"><h3><span class="a-pill" style="background:#000;color:#fff">Uber</span></h3><div class="g3">${field('uG')}${field('uK')}${field('uH')}</div></div>
-      <div class="a-sec"><h3><span class="a-pill" style="background:#ffc800">99</span></h3><div class="g3">${field('nG')}${field('nK')}${field('nH')}</div></div>
+      <div class="a-sec"><h3><span class="a-pill" style="background:#000;color:#fff">Uber</span></h3><div class="g2">${field('uG')}${field('uK')}${hoursFields('uH')}</div></div>
+      <div class="a-sec"><h3><span class="a-pill" style="background:#ffc800">99</span></h3><div class="g2">${field('nG')}${field('nK')}${hoursFields('nH')}</div></div>
       <div class="a-sec"><h3>Combustível</h3>${fuelSelect('Tipo')}<div class="g2" style="margin-top:8px">${field('dPr')}${field('dKml')}</div></div>
       <div class="a-sec"><h3>Gastos</h3><div class="g2">${field('dMan')}${field('dOut')}</div></div>
-      <p class="msg" data-o="msg"></p>
-      <div class="a-float"><div><div><small data-o="flab">Limpo do dia</small><b data-o="L"></b></div><button>Salvar</button></div></div></form>`;
+      <div class="a-float"><div><div><small data-o="flab">Limpo do dia</small><b data-o="L"></b></div><button data-o="save" aria-live="polite"></button></div></div></form>`;
 
 /* ---------- Mês: month total and saved days ---------- */
 const monthHtml = () => `<div class="a-h" data-o="mnome"></div><div data-o="mes"></div>`;
@@ -64,7 +65,11 @@ export function renderOutputs(): void {
     t.textContent = money(r.L);
     t.classList.toggle('neg', r.L < 0);
   });
-  out('flab', (t) => (t.textContent = r.H ? `Limpo · ${money(r.L / r.H)}/h` : 'Limpo do dia'));
+  out('save', (t) => {
+    t.textContent = SAVE_LABELS[state.save];
+    t.dataset.status = state.save;
+  });
+  out('flab', (t) => (t.textContent = state.note || (r.H ? `Limpo · ${money(r.L / r.H)}/h` : 'Limpo do dia')));
   out('mnome', (t) => (t.textContent = M.nome));
   out('mes', (t) => {
     const days = M.n

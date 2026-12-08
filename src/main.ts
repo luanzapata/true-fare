@@ -1,16 +1,18 @@
 import './styles/main.css';
 import { CARS } from './core/cars';
-import { dayLabel, isDateKey } from './core/dates';
+import { isDateKey } from './core/dates';
 import { baseKmPerLiter, DEFAULT_PRICES, priceOf, toFuel } from './core/fuel';
 import { decimal } from './core/format';
+import { joinHours, parseTime } from './core/hours';
 import { num } from './core/number';
 import type { CarConfig, Day } from './core/types';
 import { connectClaudeStore } from './storage/claude';
 import { createLocalStore } from './storage/local';
 import type { CloudStore } from './storage/types';
 import { renderCarList } from './ui/carPicker';
-import { $, out } from './ui/dom';
-import { car, DAY_FIELDS, loadDraft, state, type DayField, type Period, type Tab } from './ui/state';
+import { $ } from './ui/dom';
+import { car, DAY_FIELDS, loadDraft, setSave, state, type DayField, type Period, type Tab } from './ui/state';
+import type { HourField } from './ui/fields';
 import { renderOutputs, viewHtml } from './ui/tabs';
 
 const local = createLocalStore();
@@ -44,16 +46,12 @@ function saveConfig(): void {
   void cloud?.saveConfig(cfg);
 }
 
-/** Saves a day. true = synced to the cloud, false = cloud failed, null = device only. */
-async function persist(key: string, day: Day): Promise<boolean | null> {
-  await local.saveDay(key, day);
-  if (!cloud) return null;
-  try {
-    await cloud.saveDay(key, day);
-    return true;
-  } catch {
-    return false;
-  }
+/** Saves a day on the device and, inside Claude, in the cloud. Tells which of them worked. */
+async function persist(key: string, day: Day): Promise<{ device: boolean; synced: boolean }> {
+  const ok = (p: Promise<void>) => p.then(() => true, () => false);
+  const device = await ok(local.saveDay(key, day));
+  const synced = cloud ? await ok(cloud.saveDay(key, day)) : false;
+  return { device, synced };
 }
 
 async function saveDraft(): Promise<void> {
@@ -76,12 +74,14 @@ async function saveDraft(): Promise<void> {
     saveConfig();
   }
 
+  setSave('saving');
   draw();
-  out('msg', (t) => (t.textContent = 'Salvando…'));
-  const r = await persist(key, day);
-  out('msg', (t) => {
-    t.textContent = r === false ? 'Salvo só neste aparelho.' : r === null ? 'Dia salvo neste aparelho.' : `Dia ${dayLabel(key)} salvo.`;
-  });
+  const { device, synced } = await persist(key, day);
+  // The driver changed something meanwhile: keep the button as "Salvar".
+  if (state.save !== 'saving') return;
+  if (!device && !synced) setSave('error', 'Não deu para salvar');
+  else setSave('saved', cloud && !synced ? 'Salvo só neste aparelho' : '');
+  renderOutputs();
 }
 
 /* ---------- car picker ---------- */
@@ -102,8 +102,34 @@ $('trocar').onclick = () => {
 };
 
 /* ---------- main view ---------- */
+/** Reads the hours and minutes boxes of one app into the draft. */
+function readTime(t: HTMLInputElement): void {
+  const k = t.dataset.time as HourField;
+  const box = (part: string) => view.querySelector<HTMLInputElement>(`[data-time=${k}][data-part=${part}]`)!;
+  const h = box('h');
+  const min = box('min');
+  // "3:40" or "3," in the hours box: the rest goes to minutes.
+  const time = t === h ? parseTime(h.value) : null;
+  if (time) {
+    h.value = time[0];
+    if (time[1]) min.value = time[1];
+    min.focus();
+  }
+  [h, min].forEach((i) => {
+    const digits = i.value.replace(/\D/g, '').slice(0, 2);
+    if (i.value !== digits) i.value = digits;
+  });
+  state.draft[k] = joinHours(h.value, min.value) || '';
+}
+
 view.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement | HTMLSelectElement;
+  if (t.dataset.time) {
+    readTime(t as HTMLInputElement);
+    setSave('idle');
+    renderOutputs();
+    return;
+  }
   const k = t.dataset.k;
   if (!k) return;
   if (k === 'data') {
@@ -124,6 +150,7 @@ view.addEventListener('input', (e) => {
   } else {
     state.draft[k as DayField] = t.value;
   }
+  setSave('idle');
   renderOutputs();
 });
 

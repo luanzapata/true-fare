@@ -31,10 +31,7 @@ label input, label select { margin-top: 4px }
 button { font-size: 15px; font-weight: 600; font-family: inherit; min-height: 44px; padding: 0 16px; border-radius: var(--r); border: 0; background: var(--card2); color: var(--ink); cursor: pointer }
 h1 { font-size: clamp(26px, 4vw, 34px); line-height: 1.1; margin: 12px 0 16px; text-wrap: balance }
 .neg { color: var(--red) !important }
-.g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
 .g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
-@media (max-width: 360px) { .g3 { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
-.msg { font-size: 14px; color: var(--mut); text-align: center; margin: 8px 0 0; min-height: 21px }
 
 /* ---------- page and top bar ---------- */
 .w {
@@ -64,9 +61,13 @@ h1 { font-size: clamp(26px, 4vw, 34px); line-height: 1.1; margin: 12px 0 16px; t
 /* ---------- floating net total (Today tab) ---------- */
 .a-float { position: fixed; left: 0; right: 0; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 9; display: flex; justify-content: center; padding: 0 12px 10px; pointer-events: none }
 .a-float div { max-width: 456px; width: 100%; background: var(--bar); color: var(--bari); border-radius: 16px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; pointer-events: auto; box-shadow: 0 10px 30px rgba(0, 0, 0, .25) }
+.a-float div div { display: block; width: auto; padding: 0; background: none; box-shadow: none }
 .a-float b { font-size: 26px; font-weight: 800; white-space: nowrap }
 .a-float small { display: block; color: var(--barm); font-size: 12px }
-.a-float button { background: var(--bari); color: var(--bar); min-height: 44px; font-weight: 800 }
+.a-float button { background: var(--bari); color: var(--bar); min-height: 44px; font-weight: 800; white-space: nowrap; flex-shrink: 0; transition: background .15s, transform .1s }
+.a-float button:active { transform: scale(.95) }
+.a-float button[data-status=saving] { opacity: .7 }
+.a-float button[data-status=saved] { background: #3ddc84; color: #04240f }
 
 /* ---------- sections, rows and big numbers ---------- */
 .a-h { font-size: 30px; font-weight: 800; margin: 6px 0 14px }
