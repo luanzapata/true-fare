@@ -25,6 +25,17 @@ describe('insights', () => {
     expect(I.week[1]).toMatchObject({ n: 0, avg: 0, ph: null });
     expect(I).toMatchObject({ n: 3, G: 560, man: 400, fuel: 60, L: 100 });
   });
+  it("doesn't let one lucky day beat a habit", () => {
+    const I = buildInsights(
+      {
+        '2026-12-02': { uG: 900, uH: 1 }, // the only Wednesday
+        '2026-11-20': { uG: 200, uH: 8 }, '2026-11-27': { uG: 200, uH: 8 }, '2026-12-04': { uG: 200, uH: 8 },
+        '2026-11-21': { uG: 300, uH: 15 }, '2026-11-28': { uG: 300, uH: 15 }, '2026-12-05': { uG: 300, uH: 15 },
+      },
+      cfg,
+    );
+    expect([I.best?.wd, I.bestHour?.wd, I.worst?.wd]).toEqual([6, 5, 5]);
+  });
   it('splits promotions by app', () => {
     expect(buildInsights(days, cfg)).toMatchObject({ P: 60, promoByApp: [50, 10], promoDays: 2 });
   });

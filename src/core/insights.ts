@@ -7,6 +7,8 @@ export interface WeekdayStats {
   wd: number;
   /** days worked */
   n: number;
+  /** days worked with hours filled in */
+  nh: number;
   /** average net per day worked */
   avg: number;
   /** net per hour, only from days with hours filled in (null when none) */
@@ -22,6 +24,8 @@ export interface Insights {
   best: WeekdayStats | null;
   /** weekday with the best net per hour, or null with fewer than two weekdays to compare */
   bestHour: WeekdayStats | null;
+  /** weekday with the lowest average net, or null with fewer than two weekdays to compare */
+  worst: WeekdayStats | null;
   /** single best day */
   top: { k: string; r: DayResult } | null;
   /** gross, promotions included */
@@ -43,8 +47,17 @@ export interface Insights {
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
 const sum = <T>(xs: T[], f: (x: T) => number): number => xs.reduce((a, x) => a + f(x), 0);
 
-function bestBy(xs: WeekdayStats[], f: (x: WeekdayStats) => number): WeekdayStats | null {
-  return xs.length < 2 ? null : xs.reduce((a, x) => (f(x) > f(a) ? x : a));
+/** Days a weekday needs before we call it a habit. */
+export const ENOUGH = 3;
+
+/**
+ * Weekday with the highest score. Weekdays with enough days win over the rest,
+ * so one lucky Wednesday doesn't beat ten good Saturdays.
+ */
+function bestBy(xs: WeekdayStats[], count: 'n' | 'nh', score: (x: WeekdayStats) => number): WeekdayStats | null {
+  const solid = xs.filter((x) => x[count] >= ENOUGH);
+  const pool = solid.length > 1 ? solid : xs.filter((x) => x[count]);
+  return pool.length < 2 ? null : pool.reduce((a, x) => (score(x) > score(a) ? x : a));
 }
 
 /**
@@ -67,6 +80,7 @@ export function buildInsights(days: Days, cfg: CarConfig, month = ''): Insights 
     return {
       wd,
       n: rs.length,
+      nh: timed.length,
       avg: rs.length ? sum(rs, (r) => r.L) / rs.length : 0,
       ph: timed.length ? sum(timed, (r) => r.L) / sum(timed, (r) => r.H) : null,
     };
@@ -75,8 +89,9 @@ export function buildInsights(days: Days, cfg: CarConfig, month = ''): Insights 
   return {
     n: worked.length,
     week,
-    best: bestBy(week.filter((w) => w.n), (w) => w.avg),
-    bestHour: bestBy(week.filter((w) => w.ph != null), (w) => w.ph!),
+    best: bestBy(week, 'n', (w) => w.avg),
+    bestHour: bestBy(week, 'nh', (w) => w.ph!),
+    worst: bestBy(week, 'n', (w) => -w.avg),
     top: worked.length ? worked.reduce((a, x) => (x.r.L > a.r.L ? x : a)) : null,
     G: total((r) => r.G),
     P: total((r) => r.P),

@@ -1,24 +1,25 @@
-import { WEEKDAY_NAMES, dayLabel, today } from '../core/dates';
+import { dayLabel, ON_WEEKDAYS, today } from '../core/dates';
 import { money } from '../core/format';
-import { buildInsights, type Insights, type WeekdayStats } from '../core/insights';
+import { buildInsights, ENOUGH, type Insights, type WeekdayStats } from '../core/insights';
 import { car, state } from './state';
 
 const row = (label: string, value: string, cls = '') => `<div class="a-row"><span>${label}</span><b class="${cls}">${value}</b></div>`;
 const percent = (part: number, whole: number) => `${Math.round((part / whole) * 100)}%`;
-const plural = (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'}`;
 
-function weekdayRow(w: WeekdayStats, I: Insights, max: number): string {
-  const width = w.avg > 0 ? Math.max(2, (w.avg / max) * 100) : 0;
-  const detail = w.n ? `${plural(w.n)}${w.ph != null ? ` · ${money(w.ph)}/h` : ''}` : 'sem dados';
-  return `<li class="${w === I.best ? 'best' : ''}"><span>${WEEKDAY_NAMES[w.wd]}</span><b class="${w.avg < 0 ? 'neg' : ''}">${w.n ? money(w.avg) : '–'}</b><i><i style="width:${width}%"></i></i><small>${detail}</small></li>`;
-}
-
-function headline(I: Insights): string {
-  const { best, bestHour } = I;
-  if (!best) return '<div class="a-sec">Salve dias diferentes da semana para descobrir em qual você ganha mais.</div>';
-  const hour = bestHour ? row('Melhor por hora', `${WEEKDAY_NAMES[bestHour.wd]} · ${money(bestHour.ph!)}/h`) : '';
-  const few = best.n < 3 ? '<small class="hint">Ainda são poucos dias. Quanto mais você salvar, mais certo fica.</small>' : '';
-  return `<div class="a-sec"><small class="hint">Seu melhor dia da semana</small><div class="a-big">${WEEKDAY_NAMES[best.wd]}</div>${row('Média limpa', money(best.avg), best.avg < 0 ? 'neg' : '')}${hour}${few}</div>`;
+/** Tells the driver which weekdays tend to pay more, in words instead of numbers. */
+function habits(I: Insights): string {
+  const { best, bestHour, worst } = I;
+  if (!best) return '<div class="a-sec">Salve dias diferentes da semana para descobrir quando você ganha mais.</div>';
+  const on = (w: WeekdayStats) => `<b>${ON_WEEKDAYS[w.wd]}</b>`;
+  if (best.n < ENOUGH) {
+    return `<div class="a-sec"><p class="tip">Por enquanto, seus ganhos estão mais altos ${on(best)}.</p><small class="hint">Ainda são poucos dias. Quanto mais você salvar, mais certo fica.</small></div>`;
+  }
+  const lines: string[] = [];
+  if (bestHour && bestHour.nh >= ENOUGH) {
+    lines.push(bestHour.wd === best.wd ? 'É também quando sua hora rende mais.' : `Mas sua hora rende mais ${on(bestHour)}.`);
+  }
+  if (worst && worst.n >= ENOUGH && worst.avg < best.avg) lines.push(`Os ganhos costumam ser mais baixos ${on(worst)}.`);
+  return `<div class="a-sec"><p class="tip">Seus ganhos costumam ser mais altos ${on(best)}.</p>${lines.map((l) => `<p class="lead">${l}</p>`).join('')}</div>`;
 }
 
 function promotions(I: Insights): string {
@@ -40,8 +41,6 @@ function moneyFlow(I: Insights): string {
 export function summaryHtml(): string {
   const I = buildInsights(state.days, car(), state.sum === 'mes' ? today().slice(0, 7) : '');
   if (!I.n || !I.top) return '<div class="a-sec hint">Nenhum dia com ganho salvo neste período.</div>';
-  const max = Math.max(...I.week.map((w) => w.avg));
-  const week = I.week.map((w) => weekdayRow(w, I, max)).join('');
   const records = `${row('Melhor dia', `${dayLabel(I.top.k)} · ${money(I.top.r.L)}`)}${row('Dias rodados', String(I.n))}${I.K ? row('Km rodados', Math.round(I.K).toLocaleString('pt-BR')) + row('Limpo por km', money(I.L / I.K), I.L < 0 ? 'neg' : '') : ''}`;
-  return `${headline(I)}<div class="a-sec"><h3>Média limpa por dia da semana</h3><ul class="week">${week}</ul></div>${promotions(I)}${moneyFlow(I)}<div class="a-sec"><h3>Seus números</h3>${records}</div>`;
+  return `${habits(I)}${promotions(I)}${moneyFlow(I)}<div class="a-sec"><h3>Seus números</h3>${records}</div>`;
 }

@@ -13,7 +13,7 @@ Built with **TypeScript** and **Vite**, no UI framework. The business logic is p
 - Optional promotion earnings per app, kept separate from ride earnings.
 - **Month** tab: total net for the month, daily average, net per hour and the list of saved days.
 - **Compare** tab: Uber vs 99 by net earnings per hour and per km, for the day or the month.
-- **Summary** tab: best weekday (per day and per hour), promotions by app, where the money went and your best day.
+- **Summary** tab: tells you in plain words which weekdays tend to pay more, promotions by app, where the money went and your best day.
 - Mobile-first. Saved days stay on the device (localStorage).
 
 ## How it's calculated
