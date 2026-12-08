@@ -3,8 +3,9 @@ import { calcDay, summarizeMonth } from '../core/calc';
 import { priceOf, toFuel } from '../core/fuel';
 import { today } from '../core/dates';
 
-export type Tab = 'hoje' | 'mes' | 'cmp';
+export type Tab = 'hoje' | 'mes' | 'cmp' | 'res';
 export type Period = 'dia' | 'mes';
+export type SummaryPeriod = 'mes' | 'tudo';
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 /** Day form fields that hold numbers. */
@@ -22,6 +23,8 @@ export const state = {
   tab: 'hoje' as Tab,
   /** Period used by the Compare tab. */
   per: 'mes' as Period,
+  /** Period used by the Summary tab. Weekday averages need more than one month to mean much. */
+  sum: 'tudo' as SummaryPeriod,
   /** Promotion fields the driver opened (they start hidden). */
   promo: {} as Partial<Record<PromoField, boolean>>,
   /** Shown on the save button. Goes back to idle when the form changes. */

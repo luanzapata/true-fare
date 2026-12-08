@@ -90,3 +90,14 @@ h1 { font-size: clamp(26px, 4vw, 34px); line-height: 1.1; margin: 12px 0 16px; t
 .a-vs b { display: block; font-size: 26px; font-weight: 800; white-space: nowrap }
 .a-vs .a-row { display: block; padding: 8px 0 }
 .a-vs .a-row span { font-size: 13px; color: var(--mut) }
+
+/* ---------- Summary tab ---------- */
+.hint { color: var(--mut); font-size: 13px }
+.lead { margin: 0 0 12px }
+.week { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px }
+.week li { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px }
+.week i { display: block; height: 8px; border-radius: 4px }
+.week li > i { grid-column: 1 / -1; background: var(--card2) }
+.week i i { background: #a83a52 }
+.week .best i i { background: var(--c) }
+.week small { grid-column: 1 / -1; color: var(--mut); font-size: 12px }

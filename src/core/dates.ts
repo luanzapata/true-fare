@@ -3,6 +3,7 @@ const MONTHS = [
   'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
 ];
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+export const WEEKDAY_NAMES = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -15,10 +16,16 @@ export const today = (): string => dateKey();
 
 export const isDateKey = (s: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
+/** Weekday of a date key: 0 = Sunday … 6 = Saturday. */
+export function weekdayOf(key: string): number {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d).getDay();
+}
+
 /** "2026-12-07" → "seg, 07/12" */
 export function dayLabel(key: string): string {
-  const [y, m, d] = key.split('-').map(Number);
-  return `${WEEKDAYS[new Date(y, m - 1, d).getDay()]}, ${pad(d)}/${pad(m)}`;
+  const [, m, d] = key.split('-').map(Number);
+  return `${WEEKDAYS[weekdayOf(key)]}, ${pad(d)}/${pad(m)}`;
 }
 
 /** 12 → "Dezembro" */

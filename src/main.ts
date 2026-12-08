@@ -11,7 +11,7 @@ import { createLocalStore } from './storage/local';
 import type { CloudStore } from './storage/types';
 import { renderCarList } from './ui/carPicker';
 import { $ } from './ui/dom';
-import { car, DAY_FIELDS, loadDraft, setSave, state, type DayField, type Period, type PromoField, type Tab } from './ui/state';
+import { car, DAY_FIELDS, loadDraft, setSave, state, type DayField, type Period, type PromoField, type SummaryPeriod, type Tab } from './ui/state';
 import type { HourField } from './ui/fields';
 import { renderOutputs, viewHtml } from './ui/tabs';
 
@@ -161,6 +161,11 @@ view.addEventListener('click', (e) => {
     state.per = b.dataset.p as Period;
     b.parentElement!.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     renderOutputs();
+    return;
+  }
+  if (b.dataset.sum) {
+    state.sum = b.dataset.sum as SummaryPeriod;
+    draw();
     return;
   }
   if (b.dataset.promo) {
