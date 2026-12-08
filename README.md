@@ -2,6 +2,8 @@
 
 A daily dashboard for Uber and 99 drivers to see their real take-home pay: how much is actually left at the end of the day.
 
+**Live app:** https://true-fare.pages.dev
+
 Built with **TypeScript** and **Vite**, no UI framework. The business logic is pure functions covered by unit tests with **Vitest**.
 
 ## Features
