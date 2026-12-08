@@ -12,14 +12,15 @@ const APPS = [
  * Net earnings for one day.
  *
  *   fuel = km ÷ km/L × price per liter
- *   net  = earnings − fuel − maintenance − extras
+ *   net  = rides + promotions − fuel − maintenance − extras
  *
  * Fuel is split between the apps by km driven on each.
  * Maintenance and extras are split by each app's share of earnings
  * (half each when nothing was earned).
  */
 export function calcDay(d: Day, cfg: CarConfig): DayResult {
-  const G = num(d.uG) + num(d.nG);
+  const P = num(d.uP) + num(d.nP);
+  const G = num(d.uG) + num(d.nG) + P;
   const K = num(d.uK) + num(d.nK);
   const H = num(d.uH) + num(d.nH);
   const fuelType = toFuel(d.dComb);
@@ -32,14 +33,15 @@ export function calcDay(d: Day, cfg: CarConfig): DayResult {
   const fuelPerKm = K ? fuel / K : 0;
 
   const apps = APPS.map(([p, nm]): AppResult => {
-    const g = num(d[`${p}G`]);
+    const promo = num(d[`${p}P`]);
+    const g = num(d[`${p}G`]) + promo;
     const k = num(d[`${p}K`]);
     const h = num(d[`${p}H`]);
     const c = k * fuelPerKm + (G ? ((man + out) * g) / G : (man + out) / 2);
-    return { nm, g, k, h, c, l: g - c };
+    return { nm, g, p: promo, k, h, c, l: g - c };
   }) as [AppResult, AppResult];
 
-  return { G, K, H, C, L: G - C, fuel, man, out, apps };
+  return { G, P, K, H, C, L: G - C, fuel, man, out, apps };
 }
 
 export interface MonthSummary {
@@ -49,8 +51,10 @@ export interface MonthSummary {
   L: number;
   /** hours */
   H: number;
-  /** gross */
+  /** gross, promotions included */
   G: number;
+  /** promotions */
+  P: number;
   /** number of days with data */
   n: number;
   /** days in the month */
@@ -76,7 +80,8 @@ export function summarizeMonth(days: Days, cfg: CarConfig, todayKey: string): Mo
   const L = rs.reduce((a, x) => a + x.r.L, 0);
   const H = rs.reduce((a, x) => a + x.r.H, 0);
   const G = rs.reduce((a, x) => a + x.r.G, 0);
-  return { rs, L, H, G, n: rs.length, nd, mo, nome: monthName(mo), td: +todayKey.slice(8) };
+  const P = rs.reduce((a, x) => a + x.r.P, 0);
+  return { rs, L, H, G, P, n: rs.length, nd, mo, nome: monthName(mo), td: +todayKey.slice(8) };
 }
 
 export interface AppTotals extends AppResult {
@@ -101,13 +106,14 @@ export function compareApps(results: DayResult[]): Comparison {
       (a, r) => {
         const x = r.apps[i];
         a.g += x.g;
+        a.p += x.p;
         a.k += x.k;
         a.h += x.h;
         a.c += x.c;
         a.l += x.l;
         return a;
       },
-      { nm: i ? '99' : 'Uber', g: 0, k: 0, h: 0, c: 0, l: 0, ph: null, pk: null },
+      { nm: i ? '99' : 'Uber', g: 0, p: 0, k: 0, h: 0, c: 0, l: 0, ph: null, pk: null },
     ),
   ) as [AppTotals, AppTotals];
   A.forEach((a) => {

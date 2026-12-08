@@ -1,7 +1,7 @@
 import { compareApps, type Comparison } from '../core/calc';
 import { dayLabel } from '../core/dates';
 import { money, moneyShort } from '../core/format';
-import { dateField, fuelSelect, hoursFields, numberField as field } from './fields';
+import { dateField, fuelSelect, hoursFields, numberField as field, promoField } from './fields';
 import { out } from './dom';
 import { draftResult, monthSummary, state, type SaveStatus, type Tab } from './state';
 
@@ -32,8 +32,8 @@ const periodToggle = () =>
 /* ---------- Hoje: daily form + floating net total ---------- */
 const todayHtml = () => `<div class="a-h">Hoje</div><form data-form novalidate>
       <div class="a-sec">${dateField()}</div>
-      <div class="a-sec"><h3><span class="a-pill" style="background:#000;color:#fff">Uber</span></h3><div class="g2">${field('uG')}${field('uK')}${hoursFields('uH')}</div></div>
-      <div class="a-sec"><h3><span class="a-pill" style="background:#ffc800">99</span></h3><div class="g2">${field('nG')}${field('nK')}${hoursFields('nH')}</div></div>
+      <div class="a-sec"><h3><span class="a-pill" style="background:#000;color:#fff">Uber</span></h3><div class="g2">${field('uG')}${field('uK')}${hoursFields('uH')}</div>${promoField('uP')}</div>
+      <div class="a-sec"><h3><span class="a-pill" style="background:#ffc800">99</span></h3><div class="g2">${field('nG')}${field('nK')}${hoursFields('nH')}</div>${promoField('nP')}</div>
       <div class="a-sec"><h3>Combustível</h3>${fuelSelect('Tipo')}<div class="g2" style="margin-top:8px">${field('dPr')}${field('dKml')}</div></div>
       <div class="a-sec"><h3>Gastos</h3><div class="g2">${field('dMan')}${field('dOut')}</div></div>
       <div class="a-float"><div><div><small data-o="flab">Limpo do dia</small><b data-o="L"></b></div><button data-o="save" aria-live="polite"></button></div></div></form>`;
@@ -80,14 +80,16 @@ export function renderOutputs(): void {
           )
           .join('')
       : '<span style="color:var(--mut)">Nenhum dia salvo ainda.</span>';
-    t.innerHTML = `<div class="a-sec"><small style="color:var(--mut)">Limpo no mês</small><div class="a-big${M.L < 0 ? ' neg' : ''}">${moneyShort(M.L)}</div><div class="a-row"><span>Dias rodados</span><b>${M.n}</b></div><div class="a-row"><span>Média por dia</span><b>${M.n ? money(M.L / M.n) : '–'}</b></div><div class="a-row"><span>Por hora</span><b>${M.H ? money(M.L / M.H) : '–'}</b></div></div><div class="a-sec">${days}</div>`;
+    const promo = M.P ? `<div class="a-row"><span>Ganho em corridas</span><b>${money(M.G - M.P)}</b></div><div class="a-row"><span>Ganho em promoções</span><b>${money(M.P)}</b></div>` : '';
+    t.innerHTML = `<div class="a-sec"><small style="color:var(--mut)">Limpo no mês</small><div class="a-big${M.L < 0 ? ' neg' : ''}">${moneyShort(M.L)}</div>${promo}<div class="a-row"><span>Dias rodados</span><b>${M.n}</b></div><div class="a-row"><span>Média por dia</span><b>${M.n ? money(M.L / M.n) : '–'}</b></div><div class="a-row"><span>Por hora</span><b>${M.H ? money(M.L / M.H) : '–'}</b></div></div><div class="a-sec">${days}</div>`;
   });
 
   const C = compareApps(state.per === 'dia' ? [r] : M.rs.map((x) => x.r));
+  const anyPromo = C.A.some((a) => a.p);
   out('cmp', (t) => {
     const cards = C.A.map(
       (a, i) =>
-        `<div class="${i === C.w ? 'win' : ''}"><span class="a-pill" style="${i ? 'background:#ffc800' : 'background:#000;color:#fff'}">${a.nm}</span><b style="margin-top:8px">${a.ph != null ? money(a.ph) : '–'}</b><small style="color:var(--mut)">por hora</small><div class="a-row"><span>Limpo</span><b style="font-size:15px">${money(a.l)}</b></div><div class="a-row"><span>Por km</span><b style="font-size:15px">${a.pk != null ? money(a.pk) : '–'}</b></div></div>`,
+        `<div class="${i === C.w ? 'win' : ''}"><span class="a-pill" style="${i ? 'background:#ffc800' : 'background:#000;color:#fff'}">${a.nm}</span><b style="margin-top:8px">${a.ph != null ? money(a.ph) : '–'}</b><small style="color:var(--mut)">por hora</small><div class="a-row"><span>Limpo</span><b style="font-size:15px">${money(a.l)}</b></div><div class="a-row"><span>Por km</span><b style="font-size:15px">${a.pk != null ? money(a.pk) : '–'}</b></div>${anyPromo ? `<div class="a-row"><span>Promoção</span><b style="font-size:15px">${money(a.p)}</b></div>` : ''}</div>`,
     ).join('');
     t.innerHTML = `<div class="a-vs">${cards}</div><div class="a-sec" style="margin-top:10px">${verdict(C, state.per === 'dia' ? 'hoje' : 'neste mês')}</div>`;
   });

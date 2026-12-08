@@ -73,6 +73,9 @@ h1 { font-size: clamp(26px, 4vw, 34px); line-height: 1.1; margin: 12px 0 16px; t
 .a-h { font-size: 30px; font-weight: 800; margin: 6px 0 14px }
 .a-sec { background: var(--card); border-radius: 16px; padding: 14px; margin-bottom: 10px }
 .a-sec h3 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; gap: 8px }
+.add { width: 100%; margin-top: 10px; background: none; border: 1px dashed var(--line); color: var(--mut); font-size: 14px }
+.promo { margin-top: 8px }
+.promo small { display: block; margin-top: 4px; font-size: 12px; color: var(--mut) }
 .a-pill { display: inline-block; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 6px }
 .a-big { font-size: 46px; font-weight: 800; line-height: 1; margin: 6px 0; white-space: nowrap }
 .a-row { display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--line) }
@@ -85,3 +88,5 @@ h1 { font-size: clamp(26px, 4vw, 34px); line-height: 1.1; margin: 12px 0 16px; t
 .a-vs > div { background: var(--card); border-radius: 16px; padding: 14px; border: 2px solid transparent }
 .a-vs > div.win { border-color: var(--c) }
 .a-vs b { display: block; font-size: 26px; font-weight: 800; white-space: nowrap }
+.a-vs .a-row { display: block; padding: 8px 0 }
+.a-vs .a-row span { font-size: 13px; color: var(--mut) }

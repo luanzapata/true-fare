@@ -22,14 +22,16 @@ export interface CarConfig {
 /**
  * One day of driving. Field names are kept short because this is the format
  * already saved on users' devices.
- * u = Uber, n = 99; G = earnings (R$), K = km, H = hours.
+ * u = Uber, n = 99; G = ride earnings (R$), P = promotions (R$, on top of G), K = km, H = hours.
  */
 export interface Day {
   data?: string;
   uG?: number | string;
+  uP?: number | string;
   uK?: number | string;
   uH?: number | string;
   nG?: number | string;
+  nP?: number | string;
   nK?: number | string;
   nH?: number | string;
   /** Fuel type */
@@ -49,8 +51,10 @@ export type Days = Record<string, Day>;
 
 export interface AppResult {
   nm: string;
-  /** earnings */
+  /** earnings, promotions included */
   g: number;
+  /** promotions */
+  p: number;
   /** km */
   k: number;
   /** hours */
@@ -62,8 +66,10 @@ export interface AppResult {
 }
 
 export interface DayResult {
-  /** gross earnings */
+  /** gross earnings, promotions included */
   G: number;
+  /** promotions */
+  P: number;
   /** km */
   K: number;
   /** hours */

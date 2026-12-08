@@ -8,8 +8,9 @@ export type Period = 'dia' | 'mes';
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 /** Day form fields that hold numbers. */
-export const DAY_FIELDS = ['uG', 'uK', 'uH', 'nG', 'nK', 'nH', 'dPr', 'dKml', 'dMan', 'dOut'] as const;
+export const DAY_FIELDS = ['uG', 'uP', 'uK', 'uH', 'nG', 'nP', 'nK', 'nH', 'dPr', 'dKml', 'dMan', 'dOut'] as const;
 export type DayField = (typeof DAY_FIELDS)[number];
+export type PromoField = 'uP' | 'nP';
 
 /** What the driver is typing in the Today tab (values as typed, not yet parsed). */
 export type Draft = { data: string; dComb: Fuel } & Partial<Record<DayField, string | number>>;
@@ -21,6 +22,8 @@ export const state = {
   tab: 'hoje' as Tab,
   /** Period used by the Compare tab. */
   per: 'mes' as Period,
+  /** Promotion fields the driver opened (they start hidden). */
+  promo: {} as Partial<Record<PromoField, boolean>>,
   /** Shown on the save button. Goes back to idle when the form changes. */
   save: 'idle' as SaveStatus,
   /** Warning shown next to the save button. */
@@ -42,6 +45,7 @@ export function loadDraft(key: string = today()): void {
   DAY_FIELDS.forEach((f) => (draft[f] = d && d[f] ? d[f] : ''));
   draft.dPr = d?.dPr || priceOf(draft.dComb, state.cfg);
   state.draft = draft;
+  state.promo = { uP: !!draft.uP, nP: !!draft.nP };
   setSave('idle');
 }
 

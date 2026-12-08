@@ -2,14 +2,16 @@ import { baseKmPerLiter, FUEL_NAMES, FUELS, toFuel } from '../core/fuel';
 import { decimal, escapeHtml } from '../core/format';
 import { today } from '../core/dates';
 import { splitHours } from '../core/hours';
-import { car, state, type DayField } from './state';
+import { car, state, type DayField, type PromoField } from './state';
 
 export type HourField = 'uH' | 'nH';
 
 const LABELS: Record<Exclude<DayField, HourField>, string> = {
   uG: 'Ganho R$',
+  uP: 'Promoção R$',
   uK: 'Km',
   nG: 'Ganho R$',
+  nP: 'Promoção R$',
   nK: 'Km',
   dPr: 'R$ por litro',
   dKml: 'Km/L',
@@ -29,6 +31,13 @@ export function hoursFields(k: HourField): string {
   const box = (part: 'h' | 'min', label: string, value: number) =>
     `<label>${label}<input data-time="${k}" data-part="${part}" type="text" inputmode="numeric" autocomplete="off" value="${value || ''}" placeholder="0"></label>`;
   return box('h', 'Horas', h) + box('min', 'Minutos', min);
+}
+
+/** Promotion earnings: a "+" button that opens the field. */
+export function promoField(k: PromoField): string {
+  return state.promo[k]
+    ? `<div class="promo">${numberField(k)}<small>Soma no total. Em Ganho, coloque só o valor das corridas.</small></div>`
+    : `<button type="button" class="add" data-promo="${k}">+ Adicionar ganho de promoção</button>`;
 }
 
 export function fuelSelect(label = 'Combustível'): string {
