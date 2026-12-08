@@ -10,8 +10,8 @@ import { createLocalStore } from './storage/local';
 import type { CloudStore } from './storage/types';
 import { renderCarList } from './ui/carPicker';
 import { $, out } from './ui/dom';
-import { car, DAY_FIELDS, loadDraft, state, type DayField, type Period, type Tab } from './ui/state';
-import { renderOutputs, viewHtml } from './ui/tabs';
+import { car, DAY_FIELDS, loadDraft, state, type DayField, type Period, type SaveFx, type Tab } from './ui/state';
+import { renderOutputs, saveLabel, viewHtml } from './ui/tabs';
 
 const local = createLocalStore();
 let cloud: CloudStore | null = null;
@@ -56,7 +56,30 @@ async function persist(key: string, day: Day): Promise<boolean | null> {
   }
 }
 
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+let fxRun = 0;
+
+/** Moves the save button to a feedback step (kept in state so a redraw doesn't lose it). */
+function setFx(fx: SaveFx): void {
+  state.fx = fx;
+  const bar = view.querySelector<HTMLElement>('.a-float');
+  if (!bar) return;
+  bar.dataset.fx = fx;
+  bar.querySelector('button')!.textContent = saveLabel();
+}
+
+/** Toast at the top of the screen, outside the view so redraws don't remove it. */
+function toast(text: string): void {
+  const t = $('toast');
+  t.querySelector('span')!.textContent = text;
+  t.classList.remove('on');
+  void t.offsetWidth; // restart the animation
+  t.classList.add('on');
+}
+
 async function saveDraft(): Promise<void> {
+  if (state.fx === 'saving') return;
+  const run = ++fxRun;
   const { draft } = state;
   const key = draft.data;
   if (!isDateKey(key)) return;
@@ -76,12 +99,23 @@ async function saveDraft(): Promise<void> {
     saveConfig();
   }
 
+  state.fx = 'saving';
   draw();
   out('msg', (t) => (t.textContent = 'Salvando…'));
-  const r = await persist(key, day);
-  out('msg', (t) => {
-    t.textContent = r === false ? 'Salvo só neste aparelho.' : r === null ? 'Dia salvo neste aparelho.' : `Dia ${dayLabel(key)} salvo.`;
-  });
+  // Short minimum so the "Salvando…" step is visible even when saving is instant.
+  const [r] = await Promise.all([persist(key, day), wait(350)]);
+  const text = r === false ? 'Salvo só neste aparelho' : r === null ? 'Dia salvo neste aparelho' : `Dia ${dayLabel(key)} salvo`;
+  out('msg', (t) => (t.textContent = text + '.'));
+  if (run !== fxRun) return;
+  setFx('ok');
+  toast(text);
+  navigator.vibrate?.(30);
+  await wait(900);
+  if (run !== fxRun || (state.fx as SaveFx) !== 'ok') return;
+  setFx('gone');
+  await wait(2200);
+  if (run !== fxRun || (state.fx as SaveFx) !== 'gone') return;
+  setFx('');
 }
 
 /* ---------- car picker ---------- */
@@ -106,6 +140,7 @@ view.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement | HTMLSelectElement;
   const k = t.dataset.k;
   if (!k) return;
+  if (state.fx === 'ok' || state.fx === 'gone') setFx('');
   if (k === 'data') {
     if (isDateKey(t.value)) {
       loadDraft(t.value);

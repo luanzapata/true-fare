@@ -5,6 +5,7 @@ import { today } from '../core/dates';
 
 export type Tab = 'hoje' | 'mes' | 'cmp';
 export type Period = 'dia' | 'mes';
+export type SaveFx = '' | 'saving' | 'ok' | 'gone';
 
 /** Day form fields that hold numbers. */
 export const DAY_FIELDS = ['uG', 'uK', 'uH', 'nG', 'nK', 'nH', 'dPr', 'dKml', 'dMan', 'dOut'] as const;
@@ -20,6 +21,8 @@ export const state = {
   tab: 'hoje' as Tab,
   /** Period used by the Compare tab. */
   per: 'mes' as Period,
+  /** Save button feedback: saving, saved (button turns into "Salvo ✓") and gone (bar slides away). */
+  fx: '' as SaveFx,
 };
 
 /** The chosen car (only call after one was picked). */

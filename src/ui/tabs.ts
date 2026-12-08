@@ -35,7 +35,11 @@ const todayHtml = () => `<div class="a-h">Hoje</div><form data-form novalidate>
       <div class="a-sec"><h3>Combustível</h3>${fuelSelect('Tipo')}<div class="g2" style="margin-top:8px">${field('dPr')}${field('dKml')}</div></div>
       <div class="a-sec"><h3>Gastos</h3><div class="g2">${field('dMan')}${field('dOut')}</div></div>
       <p class="msg" data-o="msg"></p>
-      <div class="a-float"><div><div><small data-o="flab">Limpo do dia</small><b data-o="L"></b></div><button>Salvar</button></div></div></form>`;
+      <div class="a-float" data-fx="${state.fx}"><div><div><small data-o="flab">Limpo do dia</small><b data-o="L"></b></div><button>${saveLabel()}</button></div></div></form>`;
+
+/** Text of the save button for each feedback step. */
+export const saveLabel = (): string =>
+  state.fx === 'saving' ? 'Salvando…' : state.fx === 'ok' || state.fx === 'gone' ? 'Salvo ✓' : 'Salvar';
 
 /* ---------- Mês: month total and saved days ---------- */
 const monthHtml = () => `<div class="a-h" data-o="mnome"></div><div data-o="mes"></div>`;
