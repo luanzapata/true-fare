@@ -1,17 +1,19 @@
 import './styles/main.css';
 import { CARS } from './core/cars';
-import { isDateKey } from './core/dates';
-import { baseKmPerLiter, DEFAULT_PRICES, priceOf, toFuel } from './core/fuel';
+import { makeBackup, readBackup, type Backup } from './core/backup';
+import { isDateKey, today } from './core/dates';
+import { baseKmPerLiter, carOfDay, DEFAULT_PRICES, priceOf, toFuel } from './core/fuel';
 import { decimal } from './core/format';
 import { joinHours, parseTime } from './core/hours';
 import { num } from './core/number';
-import type { CarConfig, Day } from './core/types';
+import { pinDays } from './core/pin';
+import type { CarConfig, Day, Days } from './core/types';
 import { connectClaudeStore } from './storage/claude';
 import { createLocalStore } from './storage/local';
 import type { CloudStore } from './storage/types';
 import { renderCarList } from './ui/carPicker';
 import { $ } from './ui/dom';
-import { car, DAY_FIELDS, loadDraft, setSave, state, type DayField, type Period, type PromoField, type SummaryPeriod, type Tab } from './ui/state';
+import { car, DAY_FIELDS, loadDraft, setSave, shownMonth, state, type DayField, type Period, type PromoField, type SummaryPeriod, type Tab } from './ui/state';
 import type { HourField } from './ui/fields';
 import { renderOutputs, viewHtml } from './ui/tabs';
 
@@ -36,6 +38,7 @@ function show(): void {
     draw();
   } else {
     $<HTMLInputElement>('busca').value = '';
+    $('jaTenho').hidden = Object.keys(state.days).length > 0;
     renderCarList();
   }
 }
@@ -63,6 +66,10 @@ async function saveDraft(): Promise<void> {
     const v = num(draft[f]);
     if (v) day[f] = v;
   });
+  // Always keep the price, so changing it later doesn't touch this day.
+  day.dPr ||= priceOf(toFuel(day.dComb), state.cfg);
+  if (draft.cKmG) day.cKmG = draft.cKmG;
+  if (draft.cKmE) day.cKmE = draft.cKmE;
   state.days[key] = day;
 
   // Remember the last fuel and its price for the next day.
@@ -84,6 +91,94 @@ async function saveDraft(): Promise<void> {
   renderOutputs();
 }
 
+/** Deletes the day in the form. Inside Claude the cloud goes first, or the day would come back. */
+async function deleteDraft(): Promise<void> {
+  const key = state.draft.data;
+  try {
+    await cloud?.deleteDay(key);
+    await local.deleteDay(key);
+  } catch {
+    state.deleting = false;
+    setSave('idle', 'Não deu para apagar');
+    draw();
+    return;
+  }
+  delete state.days[key];
+  loadDraft();
+  state.month = key.slice(0, 7);
+  openTab('mes');
+}
+
+/** Adds or replaces several days at once. False when they couldn't be saved anywhere. */
+async function saveMany(days: Days): Promise<boolean> {
+  const all = { ...state.days, ...local.loadDays(), ...days };
+  const device = local.saveDays(all);
+  if (!device && !cloud) return false;
+  state.days = all;
+  const store = cloud;
+  if (!store) return true;
+  const sent = await Promise.allSettled(Object.entries(days).map(([k, d]) => store.saveDay(k, d)));
+  return device || sent.every((s) => s.status === 'fulfilled');
+}
+
+function openTab(tab: Tab): void {
+  state.tab = tab;
+  state.deleting = false;
+  state.restore = null;
+  state.backupNote = '';
+  draw();
+  window.scrollTo(0, 0);
+}
+
+/* ---------- backup ---------- */
+function downloadBackup(): void {
+  const url = URL.createObjectURL(new Blob([makeBackup(state.days, car())], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `truefare-backup-${today()}.json`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+function backupNote(text: string): void {
+  state.backupNote = text;
+  $('avisoBackup').textContent = state.cfg?.id ? '' : text;
+  if (state.cfg?.id) draw();
+}
+
+async function applyBackup(b: Backup): Promise<void> {
+  state.restore = null;
+  if (!(await saveMany(b.days))) return backupNote('Não deu para salvar neste aparelho.');
+  if (!state.cfg?.id && b.cfg) {
+    state.cfg = b.cfg;
+    saveConfig();
+  }
+  // Keep what the driver is typing, unless that day came in the backup.
+  if (!state.draft.data || b.days[state.draft.data]) loadDraft(state.draft.data);
+  const keys = Object.keys(b.days).sort();
+  state.month = keys[keys.length - 1].slice(0, 7);
+  state.tab = 'mes';
+  const done = keys.length === 1 ? '1 dia restaurado.' : `${keys.length} dias restaurados.`;
+  backupNote(state.cfg?.id ? done : `${done} Agora escolha seu carro.`);
+  show();
+}
+
+$('jaTenho').onclick = () => $('arquivo').click();
+$('arquivo').addEventListener('change', async (e) => {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  const backup = readBackup(await file.text().catch(() => ''));
+  input.value = ''; // lets the same file be picked again
+  if (!backup) return backupNote('Este arquivo não é um backup do TrueFare.');
+  // Nothing to replace on a new device: restore right away.
+  if (!state.cfg?.id && !Object.keys(state.days).length) return void applyBackup(backup);
+  state.restore = backup;
+  backupNote('');
+});
+
 /* ---------- car picker ---------- */
 $('busca').addEventListener('input', renderCarList);
 $('lista').addEventListener('click', (e) => {
@@ -91,6 +186,13 @@ $('lista').addEventListener('click', (e) => {
   if (!b) return;
   const c = CARS.find((x) => x.id === b.dataset.c)!;
   const prev = state.cfg;
+  // Past days keep the old car. Today follows the new one, in case the driver is fixing a wrong pick.
+  if (prev) {
+    const pinned = pinDays(state.days, prev, today());
+    const open = pinned[state.draft.data];
+    if (open) Object.assign(state.draft, { cKmG: open.cKmG, cKmE: open.cKmE });
+    if (Object.keys(pinned).length) void saveMany(pinned);
+  }
   state.cfg = { id: c.id, nm: c.nm, kmG: c.kmG, kmE: c.kmE, comb: toFuel(prev?.comb), pr: { ...DEFAULT_PRICES, ...(prev?.pr || {}) } };
   saveConfig();
   show();
@@ -146,7 +248,7 @@ view.addEventListener('input', (e) => {
     const price = view.querySelector<HTMLInputElement>('[data-k=dPr]');
     if (price) price.value = String(state.draft.dPr);
     const kml = view.querySelector<HTMLInputElement>('[data-k=dKml]');
-    if (kml) kml.placeholder = decimal(baseKmPerLiter(fuel, car()));
+    if (kml) kml.placeholder = decimal(baseKmPerLiter(fuel, carOfDay(state.draft, car())));
   } else {
     state.draft[k as DayField] = t.value;
   }
@@ -176,9 +278,39 @@ view.addEventListener('click', (e) => {
     return;
   }
   if (b.dataset.tab) {
-    state.tab = b.dataset.tab as Tab;
+    // Tapping Mês again goes back to the current month.
+    if (state.tab === 'mes' && b.dataset.tab === 'mes') state.month = '';
+    openTab(b.dataset.tab as Tab);
+    return;
+  }
+  if (b.dataset.month) {
+    const { prev, next } = shownMonth();
+    state.month = (b.dataset.month === 'prev' ? prev : next) || state.month;
+    renderOutputs();
+    return;
+  }
+  if (b.dataset.del) {
+    if (b.dataset.del === 'yes') {
+      b.disabled = true;
+      void deleteDraft();
+      return;
+    }
+    state.deleting = b.dataset.del === 'ask';
     draw();
-    window.scrollTo(0, 0);
+    const next = view.querySelector<HTMLButtonElement>(state.deleting ? '[data-del=no]' : '[data-del=ask]');
+    next?.focus({ preventScroll: true });
+    next?.scrollIntoView({ block: 'center' }); // clear of the floating total
+    return;
+  }
+  if (b.dataset.backup) {
+    const action = b.dataset.backup;
+    if (action === 'save') downloadBackup();
+    if (action === 'open') $('arquivo').click();
+    if (action === 'cancel') {
+      state.restore = null;
+      draw();
+    }
+    if (action === 'apply' && state.restore) void applyBackup(state.restore);
     return;
   }
   if (b.dataset.edit) {

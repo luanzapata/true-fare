@@ -18,10 +18,13 @@
   </div>
   <section id="telaCarro" hidden>
     <h1>Qual é o seu carro?</h1>
+    <button class="add" id="jaTenho" type="button" hidden>Já uso o TrueFare: restaurar backup</button>
+    <p class="note" id="avisoBackup" role="status"></p>
     <div class="busca"><input type="search" id="busca" placeholder="Buscar: Onix, HB20, Polo…" autocomplete="off" aria-label="Buscar carro"></div>
     <ul class="cars" id="lista"></ul>
   </section>
   <main id="view" hidden></main>
+  <input type="file" id="arquivo" accept=".json,application/json" aria-label="Arquivo de backup" hidden>
 </div>
 <script type="module" src="/src/main.ts"></script>
 </body>

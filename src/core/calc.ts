@@ -1,5 +1,5 @@
 import type { AppResult, CarConfig, Day, DayResult, Days } from './types';
-import { baseKmPerLiter, priceOf, toFuel } from './fuel';
+import { baseKmPerLiter, carOfDay, priceOf, toFuel } from './fuel';
 import { num } from './number';
 import { monthName } from './dates';
 
@@ -25,7 +25,7 @@ export function calcDay(d: Day, cfg: CarConfig): DayResult {
   const H = num(d.uH) + num(d.nH);
   const fuelType = toFuel(d.dComb);
   const price = num(d.dPr) || priceOf(fuelType, cfg);
-  const kml = num(d.dKml) || baseKmPerLiter(fuelType, cfg);
+  const kml = num(d.dKml) || baseKmPerLiter(fuelType, carOfDay(d, cfg));
   const fuel = kml ? (K / kml) * price : 0;
   const man = num(d.dMan);
   const out = num(d.dOut);
@@ -67,7 +67,7 @@ export interface MonthSummary {
   td: number;
 }
 
-/** Totals for the month that contains `todayKey` (YYYY-MM-DD). */
+/** Totals for the month that contains `todayKey` (YYYY-MM-DD, or just YYYY-MM for another month). */
 export function summarizeMonth(days: Days, cfg: CarConfig, todayKey: string): MonthSummary {
   const m = todayKey.slice(0, 7);
   const [y, mo] = m.split('-').map(Number);

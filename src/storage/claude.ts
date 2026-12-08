@@ -14,6 +14,7 @@ interface QuerySnapshot<T> {
 }
 interface DocRef<T> {
   set(v: T): Promise<void>;
+  delete(): Promise<void>;
   onSnapshot(next: (s: Snapshot<T>) => void, error: () => void): void;
 }
 interface ArtifactDb {
@@ -76,6 +77,9 @@ export async function connectClaudeStore(): Promise<CloudStore | null> {
     saveConfig,
     async saveDay(key: string, day: Day) {
       await database.doc<Day>(`${base}dias/${key}`).set(day);
+    },
+    async deleteDay(key: string) {
+      await database.doc<Day>(`${base}dias/${key}`).delete();
     },
     watch({ onConfig, onDays }) {
       database.doc<CarConfig>(base + 'config').onSnapshot(

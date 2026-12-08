@@ -17,6 +17,19 @@ export const today = (): string => dateKey();
 
 export const isDateKey = (s: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
+/** True for dates that exist ("2026-02-31" doesn't). */
+export function isRealDate(key: string): boolean {
+  if (!isDateKey(key)) return false;
+  const [y, m, d] = key.split('-').map(Number);
+  return dateKey(new Date(y, m - 1, d)) === key;
+}
+
+/** Moves a month (YYYY-MM) forward or back: ("2026-01", -1) → "2025-12" */
+export function addMonths(month: string, n: number): string {
+  const [y, m] = month.split('-').map(Number);
+  return dateKey(new Date(y, m - 1 + n, 1)).slice(0, 7);
+}
+
 /** Weekday of a date key: 0 = Sunday … 6 = Saturday. */
 export function weekdayOf(key: string): number {
   const [y, m, d] = key.split('-').map(Number);

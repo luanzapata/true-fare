@@ -1,4 +1,4 @@
-import { baseKmPerLiter, FUEL_NAMES, FUELS, toFuel } from '../core/fuel';
+import { baseKmPerLiter, carOfDay, FUEL_NAMES, FUELS, toFuel } from '../core/fuel';
 import { decimal, escapeHtml } from '../core/format';
 import { today } from '../core/dates';
 import { splitHours } from '../core/hours';
@@ -21,7 +21,7 @@ const LABELS: Record<Exclude<DayField, HourField>, string> = {
 
 /** Number field bound to a draft field. The km/L field shows the car's default as a hint. */
 export function numberField(k: Exclude<DayField, HourField>, label = LABELS[k]): string {
-  const hint = k === 'dKml' ? `placeholder="${decimal(baseKmPerLiter(toFuel(state.draft.dComb), car()))}"` : 'placeholder="0"';
+  const hint = k === 'dKml' ? `placeholder="${decimal(baseKmPerLiter(toFuel(state.draft.dComb), carOfDay(state.draft, car())))}"` : 'placeholder="0"';
   return `<label>${label}<input data-k="${k}" type="number" step="1" min="0" inputmode="decimal" value="${escapeHtml(state.draft[k] ?? '')}" ${hint}></label>`;
 }
 

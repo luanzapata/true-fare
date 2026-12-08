@@ -8,14 +8,15 @@ import type { CarConfig, Day, Days } from '../core/types';
 export interface Store {
   saveConfig(cfg: CarConfig): Promise<void>;
   saveDay(key: string, day: Day): Promise<void>;
+  deleteDay(key: string): Promise<void>;
 }
 
 /** Store kept on this device. Reads are synchronous so the first screen draws instantly. */
 export interface LocalStore extends Store {
   loadConfig(): CarConfig | null;
   loadDays(): Days;
-  /** Replaces every saved day (used when the cloud sends a fresh copy). */
-  saveDays(days: Days): void;
+  /** Replaces every saved day (cloud copy, backup, car change). False when the device can't save. */
+  saveDays(days: Days): boolean;
 }
 
 /** Store that syncs across devices and pushes changes made elsewhere. */

@@ -40,6 +40,9 @@ export interface Day {
   dPr?: number | string;
   /** km/L measured on the dashboard (empty = car default) */
   dKml?: number | string;
+  /** km/L of the car used that day (gasoline, ethanol), kept when the driver changes cars */
+  cKmG?: number | string;
+  cKmE?: number | string;
   /** Maintenance (R$) */
   dMan?: number | string;
   /** Extras: car wash, food, etc. (R$) */

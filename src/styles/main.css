@@ -91,6 +91,18 @@ h1 { font-size: clamp(26px, 4vw, 34px); line-height: 1.1; margin: 12px 0 16px; t
 .a-vs .a-row { display: block; padding: 8px 0 }
 .a-vs .a-row span { font-size: 13px; color: var(--mut) }
 
+/* ---------- month arrows, delete and backup ---------- */
+.a-month { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+.a-month button { width: 44px; padding: 0; font-size: 24px; line-height: 1; flex-shrink: 0 }
+button:disabled { opacity: .35; cursor: default }
+.ask { margin-top: 10px }
+.danger { background: var(--red); color: var(--onc) }
+.main { background: var(--bari); color: var(--bar) }
+.note { margin: 10px 0 0; font-size: 14px }
+.note:empty { display: none }
+#jaTenho { margin: 0 0 12px }
+#avisoBackup { margin: 0 0 12px }
+
 /* ---------- Summary tab ---------- */
 .hint { color: var(--mut); font-size: 13px }
 .tip { margin: 0 0 8px; font-size: 22px; font-weight: 600; line-height: 1.35; text-wrap: balance }

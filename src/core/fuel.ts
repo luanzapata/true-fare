@@ -1,4 +1,4 @@
-import type { CarConfig, Fuel } from './types';
+import type { CarConfig, Day, Fuel } from './types';
 import { num } from './number';
 
 /** Default price per liter in Curitiba (Dec 2026). The driver can change it. */
@@ -21,6 +21,11 @@ export function toFuel(value: unknown): Fuel {
 /** Price per liter for a fuel: the driver's saved price, or the default. */
 export function priceOf(fuel: Fuel, cfg: CarConfig | null): number {
   return num(cfg?.pr?.[fuel]) || DEFAULT_PRICES[fuel];
+}
+
+/** km/L of the car used on a day: the one kept in the day, or the current car. */
+export function carOfDay(d: Day, cfg: CarConfig): Pick<CarConfig, 'kmG' | 'kmE'> {
+  return { kmG: num(d.cKmG) || cfg.kmG, kmE: num(d.cKmE) || cfg.kmE };
 }
 
 /** The car's default km/L for a fuel (ethanol or gasoline). */

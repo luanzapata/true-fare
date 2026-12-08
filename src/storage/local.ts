@@ -19,11 +19,13 @@ function write(kv: KV, key: string, value: unknown): void {
   kv.setItem(key, JSON.stringify(value));
 }
 
-function tryWrite(kv: KV, key: string, value: unknown): void {
+function tryWrite(kv: KV, key: string, value: unknown): boolean {
   try {
     write(kv, key, value);
+    return true;
   } catch {
     // Storage full or blocked (private mode): the app keeps working in memory.
+    return false;
   }
 }
 
@@ -39,7 +41,7 @@ export function createLocalStore(kv: KV = globalThis.localStorage): LocalStore {
       return days && typeof days === 'object' ? days : {};
     },
     saveDays(days) {
-      tryWrite(kv, DAYS_KEY, days);
+      return tryWrite(kv, DAYS_KEY, days);
     },
     async saveConfig(cfg) {
       tryWrite(kv, CONFIG_KEY, cfg);
@@ -48,6 +50,11 @@ export function createLocalStore(kv: KV = globalThis.localStorage): LocalStore {
     async saveDay(key: string, day: Day) {
       const days = read<Days>(kv, DAYS_KEY) || {};
       days[key] = day;
+      write(kv, DAYS_KEY, days);
+    },
+    async deleteDay(key: string) {
+      const days = read<Days>(kv, DAYS_KEY) || {};
+      delete days[key];
       write(kv, DAYS_KEY, days);
     },
   };

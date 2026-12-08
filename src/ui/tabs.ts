@@ -1,10 +1,10 @@
-import { compareApps, type Comparison } from '../core/calc';
-import { dayLabel } from '../core/dates';
+import { compareApps, summarizeMonth, type Comparison } from '../core/calc';
+import { dayLabel, today } from '../core/dates';
 import { money, moneyShort } from '../core/format';
 import { dateField, fuelSelect, hoursFields, numberField as field, promoField } from './fields';
 import { out } from './dom';
 import { summaryHtml } from './summary';
-import { draftResult, monthSummary, state, type SaveStatus, type Tab } from './state';
+import { car, draftResult, monthSummary, shownMonth, state, type SaveStatus, type Tab } from './state';
 
 const ICONS: Record<Tab, string> = {
   hoje: '<path d="M4 6h16M4 12h16M4 18h10"/>',
@@ -32,17 +32,43 @@ function tabBar(): string {
 const periodToggle = () =>
   `<button data-p="dia" aria-pressed="${state.per === 'dia'}">Dia</button><button data-p="mes" aria-pressed="${state.per === 'mes'}">Mês</button>`;
 
+/** Delete button of a saved day. Asks first, because there is no undo. */
+function deleteHtml(): string {
+  const key = state.draft.data;
+  if (!state.days[key]) return '';
+  return state.deleting
+    ? `<div class="a-sec ask" role="alert"><p class="lead">Apagar ${dayLabel(key)}? Não dá para desfazer.</p><div class="g2"><button type="button" data-del="no">Cancelar</button><button type="button" class="danger" data-del="yes">Apagar</button></div></div>`
+    : '<button type="button" class="add" data-del="ask">Apagar este dia</button>';
+}
+
 /* ---------- Hoje: daily form + floating net total ---------- */
 const todayHtml = () => `<div class="a-h">Hoje</div><form data-form novalidate>
       <div class="a-sec">${dateField()}</div>
       <div class="a-sec"><h3><span class="a-pill" style="background:#000;color:#fff">Uber</span></h3><div class="g2">${field('uG')}${field('uK')}${hoursFields('uH')}</div>${promoField('uP')}</div>
-      <div class="a-sec"><h3><span class="a-pill" style="background:#ffc800">99</span></h3><div class="g2">${field('nG')}${field('nK')}${hoursFields('nH')}</div>${promoField('nP')}</div>
+      <div class="a-sec"><h3><span class="a-pill" style="background:#ffc800;color:#000">99</span></h3><div class="g2">${field('nG')}${field('nK')}${hoursFields('nH')}</div>${promoField('nP')}</div>
       <div class="a-sec"><h3>Combustível</h3>${fuelSelect('Tipo')}<div class="g2" style="margin-top:8px">${field('dPr')}${field('dKml')}</div></div>
-      <div class="a-sec"><h3>Gastos</h3><div class="g2">${field('dMan')}${field('dOut')}</div></div>
+      <div class="a-sec"><h3>Gastos</h3><div class="g2">${field('dMan')}${field('dOut')}</div></div>${deleteHtml()}
       <div class="a-float"><div><div><small data-o="flab">Limpo do dia</small><b data-o="L"></b></div><button data-o="save" aria-live="polite"></button></div></div></form>`;
 
+const plural = (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'}`;
+
+/** Backup section: download, restore and the confirmation before replacing days. */
+function backupHtml(): string {
+  const { restore, backupNote } = state;
+  let body: string;
+  if (restore) {
+    const keys = Object.keys(restore.days);
+    const same = keys.filter((k) => state.days[k]).length;
+    const warn = same ? ` ${same === 1 ? '1 dia já está aqui e será trocado' : `${same} já estão aqui e serão trocados`} pelo que está no backup.` : '';
+    body = `<p class="lead" role="alert">Este backup tem ${plural(keys.length)}.${warn}</p><div class="g2"><button type="button" data-backup="cancel">Cancelar</button><button type="button" class="main" data-backup="apply">Restaurar</button></div>`;
+  } else {
+    body = `<p class="hint">Seus dias ficam salvos no navegador. Baixe uma cópia e guarde fora do celular, no Drive ou no WhatsApp, para não perder.</p><div class="g2"><button type="button" data-backup="save"${Object.keys(state.days).length ? '' : ' disabled'}>Baixar</button><button type="button" data-backup="open">Restaurar</button></div>`;
+  }
+  return `<div class="a-sec"><h3>Backup</h3>${body}<p class="note" role="status">${backupNote}</p></div>`;
+}
+
 /* ---------- Mês: month total and saved days ---------- */
-const monthHtml = () => `<div class="a-h" data-o="mnome"></div><div data-o="mes"></div>`;
+const monthHtml = () => `<div class="a-h a-month"><button type="button" data-month="prev" aria-label="Mês anterior">‹</button><span data-o="mnome" aria-live="polite"></span><button type="button" data-month="next" aria-label="Próximo mês">›</button></div><div data-o="mes"></div>${backupHtml()}`;
 
 /* ---------- Comparar: Uber x 99 ---------- */
 const compareHtml = () =>
@@ -78,18 +104,22 @@ export function renderOutputs(): void {
     t.dataset.status = state.save;
   });
   out('flab', (t) => (t.textContent = state.note || (r.H ? `Limpo · ${money(r.L / r.H)}/h` : 'Limpo do dia')));
-  out('mnome', (t) => (t.textContent = M.nome));
+  const { month, prev, next } = shownMonth();
+  const S = summarizeMonth(state.days, car(), month);
+  const year = month.slice(0, 4);
+  out('mnome', (t) => (t.textContent = year === today().slice(0, 4) ? S.nome : `${S.nome} ${year}`));
+  document.querySelectorAll<HTMLButtonElement>('#view [data-month]').forEach((b) => (b.disabled = !(b.dataset.month === 'prev' ? prev : next)));
   out('mes', (t) => {
-    const days = M.n
-      ? M.rs
+    const days = S.n
+      ? S.rs
           .map(
             ({ k, r }) =>
               `<div class="a-row"><span>${dayLabel(k)}</span><span><b class="${r.L < 0 ? 'neg' : ''}">${money(r.L)}</b> <button type="button" data-edit="${k}" style="min-height:32px;padding:0 10px;font-size:13px;margin-left:6px">Editar</button></span></div>`,
           )
           .join('')
-      : '<span style="color:var(--mut)">Nenhum dia salvo ainda.</span>';
-    const promo = M.P ? `<div class="a-row"><span>Ganho em corridas</span><b>${money(M.G - M.P)}</b></div><div class="a-row"><span>Ganho em promoções</span><b>${money(M.P)}</b></div>` : '';
-    t.innerHTML = `<div class="a-sec"><small style="color:var(--mut)">Limpo no mês</small><div class="a-big${M.L < 0 ? ' neg' : ''}">${moneyShort(M.L)}</div>${promo}<div class="a-row"><span>Dias rodados</span><b>${M.n}</b></div><div class="a-row"><span>Média por dia</span><b>${M.n ? money(M.L / M.n) : '–'}</b></div><div class="a-row"><span>Por hora</span><b>${M.H ? money(M.L / M.H) : '–'}</b></div></div><div class="a-sec">${days}</div>`;
+      : '<span style="color:var(--mut)">Nenhum dia salvo neste mês.</span>';
+    const promo = S.P ? `<div class="a-row"><span>Ganho em corridas</span><b>${money(S.G - S.P)}</b></div><div class="a-row"><span>Ganho em promoções</span><b>${money(S.P)}</b></div>` : '';
+    t.innerHTML = `<div class="a-sec"><small style="color:var(--mut)">Limpo no mês</small><div class="a-big${S.L < 0 ? ' neg' : ''}">${moneyShort(S.L)}</div>${promo}<div class="a-row"><span>Dias rodados</span><b>${S.n}</b></div><div class="a-row"><span>Média por dia</span><b>${S.n ? money(S.L / S.n) : '–'}</b></div><div class="a-row"><span>Por hora</span><b>${S.H ? money(S.L / S.H) : '–'}</b></div></div><div class="a-sec">${days}</div>`;
   });
 
   out('res', (t) => (t.innerHTML = summaryHtml()));
@@ -99,7 +129,7 @@ export function renderOutputs(): void {
   out('cmp', (t) => {
     const cards = C.A.map(
       (a, i) =>
-        `<div class="${i === C.w ? 'win' : ''}"><span class="a-pill" style="${i ? 'background:#ffc800' : 'background:#000;color:#fff'}">${a.nm}</span><b style="margin-top:8px">${a.ph != null ? money(a.ph) : '–'}</b><small style="color:var(--mut)">por hora</small><div class="a-row"><span>Limpo</span><b style="font-size:15px">${money(a.l)}</b></div><div class="a-row"><span>Por km</span><b style="font-size:15px">${a.pk != null ? money(a.pk) : '–'}</b></div>${anyPromo ? `<div class="a-row"><span>Promoção</span><b style="font-size:15px">${money(a.p)}</b></div>` : ''}</div>`,
+        `<div class="${i === C.w ? 'win' : ''}"><span class="a-pill" style="${i ? 'background:#ffc800;color:#000' : 'background:#000;color:#fff'}">${a.nm}</span><b style="margin-top:8px">${a.ph != null ? money(a.ph) : '–'}</b><small style="color:var(--mut)">por hora</small><div class="a-row"><span>Limpo</span><b style="font-size:15px">${money(a.l)}</b></div><div class="a-row"><span>Por km</span><b style="font-size:15px">${a.pk != null ? money(a.pk) : '–'}</b></div>${anyPromo ? `<div class="a-row"><span>Promoção</span><b style="font-size:15px">${money(a.p)}</b></div>` : ''}</div>`,
     ).join('');
     t.innerHTML = `<div class="a-vs">${cards}</div><div class="a-sec" style="margin-top:10px">${verdict(C, state.per === 'dia' ? 'hoje' : 'neste mês')}</div>`;
   });
