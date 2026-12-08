@@ -1,5 +1,5 @@
 import type { CarConfig, Day, Days, Fuel } from '../core/types';
-import { calcDay, summarizeMonth } from '../core/calc';
+import { calcDay, onlyCosts, summarizeMonth } from '../core/calc';
 import { priceOf, toFuel } from '../core/fuel';
 import type { Backup } from '../core/backup';
 import { addMonths, today } from '../core/dates';
@@ -26,6 +26,10 @@ export const state = {
   month: '',
   /** True while asking to confirm deleting the day in the form. */
   deleting: false,
+  /** True when the form has changes that weren't saved. */
+  dirty: false,
+  /** Day the driver asked to open while the form had unsaved changes. */
+  leavingTo: '',
   /** Backup file waiting for the driver to confirm. */
   restore: null as Backup | null,
   /** Result of the last backup action. */
@@ -34,6 +38,8 @@ export const state = {
   per: 'mes' as Period,
   /** Period used by the Summary tab. Weekday averages need more than one month to mean much. */
   sum: 'tudo' as SummaryPeriod,
+  /** True when the form shows only costs, for a day without rides. */
+  off: false,
   /** Promotion fields the driver opened (they start hidden). */
   promo: {} as Partial<Record<PromoField, boolean>>,
   /** Shown on the save button. Goes back to idle when the form changes. */
@@ -60,7 +66,10 @@ export function loadDraft(key: string = today()): void {
   if (d?.cKmE) draft.cKmE = d.cKmE;
   state.draft = draft;
   state.deleting = false;
+  state.dirty = false;
+  state.leavingTo = '';
   state.promo = { uP: !!draft.uP, nP: !!draft.nP };
+  state.off = !!d && !!state.cfg && onlyCosts(calcDay(d, state.cfg));
   setSave('idle');
 }
 

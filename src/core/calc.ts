@@ -44,6 +44,25 @@ export function calcDay(d: Day, cfg: CarConfig): DayResult {
   return { G, P, K, H, C, L: G - C, fuel, man, out, apps };
 }
 
+/**
+ * Net that counts in a per-hour ('h') or per-km ('k') rate. Earnings without hours (or km)
+ * stay out, or the rate would be too high. Costs without earnings, like a repair, stay in.
+ */
+export const rateNet = (apps: AppResult[], per: 'h' | 'k'): number =>
+  apps.reduce((sum, a) => sum + (a[per] || !a.g ? a.l : 0), 0);
+
+/** Apps with ride earnings but no km: their fuel can't be subtracted. */
+export const appsWithoutKm = (r: DayResult): AppResult[] => r.apps.filter((a) => a.g > a.p && !a.k);
+
+/** False for a day where nothing was filled in. */
+export const hasData = (r: DayResult): boolean => [r.G, r.K, r.H, r.man, r.out].some((v) => v > 0);
+
+/** True when there are no rides: earnings, km and hours are all empty. */
+export const noRides = (r: DayResult): boolean => !r.G && !r.K && !r.H;
+
+/** True for a day off that only has costs, like a repair. */
+export const onlyCosts = (r: DayResult): boolean => noRides(r) && hasData(r);
+
 export interface MonthSummary {
   /** Saved days of the month, newest first. */
   rs: { k: string; r: DayResult }[];
@@ -55,7 +74,11 @@ export interface MonthSummary {
   G: number;
   /** promotions */
   P: number;
-  /** number of days with data */
+  /** net per hour (null when no hours) */
+  ph: number | null;
+  /** days with rides but no km */
+  noKm: number;
+  /** days worked (with earnings) */
   n: number;
   /** days in the month */
   nd: number;
@@ -81,7 +104,10 @@ export function summarizeMonth(days: Days, cfg: CarConfig, todayKey: string): Mo
   const H = rs.reduce((a, x) => a + x.r.H, 0);
   const G = rs.reduce((a, x) => a + x.r.G, 0);
   const P = rs.reduce((a, x) => a + x.r.P, 0);
-  return { rs, L, H, G, P, n: rs.length, nd, mo, nome: monthName(mo), td: +todayKey.slice(8) };
+  const ph = H ? rs.reduce((a, x) => a + rateNet(x.r.apps, 'h'), 0) / H : null;
+  const noKm = rs.filter((x) => appsWithoutKm(x.r).length).length;
+  const n = rs.filter((x) => x.r.G > 0).length;
+  return { rs, L, H, G, P, ph, noKm, n, nd, mo, nome: monthName(mo), td: +todayKey.slice(8) };
 }
 
 export interface AppTotals extends AppResult {
@@ -99,7 +125,11 @@ export interface Comparison {
   diff: number;
 }
 
-/** Uber vs 99 over one or more days, by net per hour and per km. */
+/**
+ * Uber vs 99 over one or more days, by net per hour and per km.
+ * Costs of days without earnings are split by what each app earned in the whole period,
+ * so a repair on a day off doesn't weigh more on the app the driver uses less.
+ */
 export function compareApps(results: DayResult[]): Comparison {
   const A = [0, 1].map((i) =>
     results.reduce<AppTotals>(
@@ -116,9 +146,16 @@ export function compareApps(results: DayResult[]): Comparison {
       { nm: i ? '99' : 'Uber', g: 0, p: 0, k: 0, h: 0, c: 0, l: 0, ph: null, pk: null },
     ),
   ) as [AppTotals, AppTotals];
-  A.forEach((a) => {
-    a.ph = a.h ? a.l / a.h : null;
-    a.pk = a.k ? a.l / a.k : null;
+  const earned = A[0].g + A[1].g;
+  const offCosts = results.reduce((sum, r) => sum + (r.G ? 0 : r.man + r.out), 0);
+  A.forEach((a, i) => {
+    // calcDay gave half of these costs to each app.
+    const extra = earned ? offCosts * (a.g / earned - 0.5) : 0;
+    a.c += extra;
+    a.l -= extra;
+    const own = results.map((r) => r.apps[i]);
+    a.ph = a.h ? (rateNet(own, 'h') - extra) / a.h : null;
+    a.pk = a.k ? (rateNet(own, 'k') - extra) / a.k : null;
   });
   const [u, n] = A;
   const both = u.ph != null && n.ph != null;

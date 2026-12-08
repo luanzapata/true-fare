@@ -1,8 +1,9 @@
-import { compareApps, summarizeMonth, type Comparison } from '../core/calc';
+import { appsWithoutKm, compareApps, noRides, onlyCosts, rateNet, summarizeMonth, type Comparison } from '../core/calc';
 import { dayLabel, today } from '../core/dates';
 import { money, moneyShort } from '../core/format';
 import { dateField, fuelSelect, hoursFields, numberField as field, promoField } from './fields';
 import { out } from './dom';
+import { noKmHtml } from './notes';
 import { summaryHtml } from './summary';
 import { car, draftResult, monthSummary, shownMonth, state, type SaveStatus, type Tab } from './state';
 
@@ -41,13 +42,30 @@ function deleteHtml(): string {
     : '<button type="button" class="add" data-del="ask">Apagar este dia</button>';
 }
 
+/** "Hoje", or the date when the form has another day. */
+const dayTitle = () => (state.draft.data === today() ? 'Hoje' : dayLabel(state.draft.data));
+
+/** Asks before opening another day over unsaved changes. */
+function leavingHtml(): string {
+  const { leavingTo, draft } = state;
+  return leavingTo
+    ? `<div class="a-sec ask" role="alert"><p class="lead">O que você mudou em ${dayLabel(draft.data)} ainda não foi salvo. Descartar e abrir ${dayLabel(leavingTo)}?</p><div class="g2"><button type="button" data-leave="no">Continuar aqui</button><button type="button" class="danger" data-leave="yes">Descartar</button></div></div>`
+    : '';
+}
+
+const offButton = () =>
+  `<button type="button" class="add" data-off data-o="off">${state.off ? 'Rodei neste dia' : 'Não rodei, só tive gasto'}</button>`;
+
+/** Uber, 99 and fuel: hidden on a day without rides. */
+const ridesHtml = () => `
+      <div class="a-sec"><h3><span class="a-pill" style="background:#000;color:#fff">Uber</span></h3><div class="g2">${field('uG')}${field('uK')}${hoursFields('uH')}</div><p class="warn" data-o="km0"></p>${promoField('uP')}</div>
+      <div class="a-sec"><h3><span class="a-pill" style="background:#ffc800;color:#000">99</span></h3><div class="g2">${field('nG')}${field('nK')}${hoursFields('nH')}</div><p class="warn" data-o="km1"></p>${promoField('nP')}</div>
+      <div class="a-sec"><h3>Combustível</h3>${fuelSelect('Tipo')}<div class="g2" style="margin-top:8px">${field('dPr')}${field('dKml')}</div></div>`;
+
 /* ---------- Hoje: daily form + floating net total ---------- */
-const todayHtml = () => `<div class="a-h">Hoje</div><form data-form novalidate>
-      <div class="a-sec">${dateField()}</div>
-      <div class="a-sec"><h3><span class="a-pill" style="background:#000;color:#fff">Uber</span></h3><div class="g2">${field('uG')}${field('uK')}${hoursFields('uH')}</div>${promoField('uP')}</div>
-      <div class="a-sec"><h3><span class="a-pill" style="background:#ffc800;color:#000">99</span></h3><div class="g2">${field('nG')}${field('nK')}${hoursFields('nH')}</div>${promoField('nP')}</div>
-      <div class="a-sec"><h3>Combustível</h3>${fuelSelect('Tipo')}<div class="g2" style="margin-top:8px">${field('dPr')}${field('dKml')}</div></div>
-      <div class="a-sec"><h3>Gastos</h3><div class="g2">${field('dMan')}${field('dOut')}</div></div>${deleteHtml()}
+const todayHtml = () => `<div class="a-h">${dayTitle()}</div><form data-form novalidate>
+      <div class="a-sec">${dateField()}${offButton()}</div>${leavingHtml()}${state.off ? '' : ridesHtml()}
+      <div class="a-sec"><h3>Gastos</h3>${state.off ? '<p class="hint">Entra no limpo do mês, sem contar como dia rodado.</p>' : ''}<div class="g2">${field('dMan')}${field('dOut')}</div></div>${deleteHtml()}
       <div class="a-float"><div><div><small data-o="flab">Limpo do dia</small><b data-o="L"></b></div><button data-o="save" aria-live="polite"></button></div></div></form>`;
 
 const plural = (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'}`;
@@ -103,23 +121,27 @@ export function renderOutputs(): void {
     t.textContent = SAVE_LABELS[state.save];
     t.dataset.status = state.save;
   });
-  out('flab', (t) => (t.textContent = state.note || (r.H ? `Limpo · ${money(r.L / r.H)}/h` : 'Limpo do dia')));
+  out('flab', (t) => (t.textContent = state.note || (r.H ? `Limpo · ${money(rateNet(r.apps, 'h') / r.H)}/h` : 'Limpo do dia')));
+  // Once there are rides typed, hiding them would be confusing.
+  out('off', (t) => (t.hidden = !state.off && !noRides(r)));
+  const noKm = appsWithoutKm(r);
+  r.apps.forEach((a, i) => out(`km${i}`, (t) => (t.textContent = noKm.includes(a) ? 'Sem o km, o combustível não é descontado.' : '')));
   const { month, prev, next } = shownMonth();
   const S = summarizeMonth(state.days, car(), month);
   const year = month.slice(0, 4);
   out('mnome', (t) => (t.textContent = year === today().slice(0, 4) ? S.nome : `${S.nome} ${year}`));
   document.querySelectorAll<HTMLButtonElement>('#view [data-month]').forEach((b) => (b.disabled = !(b.dataset.month === 'prev' ? prev : next)));
   out('mes', (t) => {
-    const days = S.n
+    const days = S.rs.length
       ? S.rs
           .map(
             ({ k, r }) =>
-              `<div class="a-row"><span>${dayLabel(k)}</span><span><b class="${r.L < 0 ? 'neg' : ''}">${money(r.L)}</b> <button type="button" data-edit="${k}" style="min-height:32px;padding:0 10px;font-size:13px;margin-left:6px">Editar</button></span></div>`,
+              `<div class="a-row"><span>${dayLabel(k)}${onlyCosts(r) ? ' <small class="hint">só gasto</small>' : ''}</span><span><b class="${r.L < 0 ? 'neg' : ''}">${money(r.L)}</b> <button type="button" data-edit="${k}" style="min-height:32px;padding:0 10px;font-size:13px;margin-left:6px">Editar</button></span></div>`,
           )
           .join('')
       : '<span style="color:var(--mut)">Nenhum dia salvo neste mês.</span>';
     const promo = S.P ? `<div class="a-row"><span>Ganho em corridas</span><b>${money(S.G - S.P)}</b></div><div class="a-row"><span>Ganho em promoções</span><b>${money(S.P)}</b></div>` : '';
-    t.innerHTML = `<div class="a-sec"><small style="color:var(--mut)">Limpo no mês</small><div class="a-big${S.L < 0 ? ' neg' : ''}">${moneyShort(S.L)}</div>${promo}<div class="a-row"><span>Dias rodados</span><b>${S.n}</b></div><div class="a-row"><span>Média por dia</span><b>${S.n ? money(S.L / S.n) : '–'}</b></div><div class="a-row"><span>Por hora</span><b>${S.H ? money(S.L / S.H) : '–'}</b></div></div><div class="a-sec">${days}</div>`;
+    t.innerHTML = `<div class="a-sec"><small style="color:var(--mut)">Limpo no mês</small><div class="a-big${S.L < 0 ? ' neg' : ''}">${moneyShort(S.L)}</div>${promo}<div class="a-row"><span>Dias rodados</span><b>${S.n}</b></div><div class="a-row"><span>Média por dia</span><b>${S.n ? money(S.L / S.n) : '–'}</b></div><div class="a-row"><span>Por hora</span><b>${S.ph != null ? money(S.ph) : '–'}</b></div>${noKmHtml(S.noKm)}</div><div class="a-sec">${days}</div>`;
   });
 
   out('res', (t) => (t.innerHTML = summaryHtml()));
@@ -131,6 +153,6 @@ export function renderOutputs(): void {
       (a, i) =>
         `<div class="${i === C.w ? 'win' : ''}"><span class="a-pill" style="${i ? 'background:#ffc800;color:#000' : 'background:#000;color:#fff'}">${a.nm}</span><b style="margin-top:8px">${a.ph != null ? money(a.ph) : '–'}</b><small style="color:var(--mut)">por hora</small><div class="a-row"><span>Limpo</span><b style="font-size:15px">${money(a.l)}</b></div><div class="a-row"><span>Por km</span><b style="font-size:15px">${a.pk != null ? money(a.pk) : '–'}</b></div>${anyPromo ? `<div class="a-row"><span>Promoção</span><b style="font-size:15px">${money(a.p)}</b></div>` : ''}</div>`,
     ).join('');
-    t.innerHTML = `<div class="a-vs">${cards}</div><div class="a-sec" style="margin-top:10px">${verdict(C, state.per === 'dia' ? 'hoje' : 'neste mês')}</div>`;
+    t.innerHTML = `<div class="a-vs">${cards}</div><div class="a-sec" style="margin-top:10px">${verdict(C, state.per === 'mes' ? 'neste mês' : state.draft.data === today() ? 'hoje' : `no dia ${dayLabel(state.draft.data).slice(-5)}`)}</div>`;
   });
 }

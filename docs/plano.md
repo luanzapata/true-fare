@@ -74,6 +74,10 @@ Só começa se os motoristas do teste continuarem usando.
 2. A promoção fica separada do ganho das corridas, atrás de um botão "+".
 3. O Resumo fala em frases ("seus ganhos costumam ser mais altos aos sábados"), sem mostrar o valor exato de cada dia da semana.
 4. Ao trocar de carro, os dias passados mantêm o consumo do carro antigo. O dia de hoje acompanha o carro novo.
+5. O valor por hora e por km deixa de fora o ganho de um app sem horas ou sem km. Gasto em dia sem ganho, como um conserto, continua na conta.
+6. Dias rodados são só os dias com ganho. O gasto dos outros dias entra no limpo do mês.
+7. Dia sem corrida pode ser salvo só com gasto, pelo botão "Não rodei, só tive gasto". No Comparar, esse gasto é dividido pelo que cada app rendeu no período.
+8. Só o dia rodado mais recente define o preço do combustível do próximo dia.
 
 ## Decisões em aberto
 

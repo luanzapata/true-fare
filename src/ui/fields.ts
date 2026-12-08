@@ -1,7 +1,8 @@
 import { baseKmPerLiter, carOfDay, FUEL_NAMES, FUELS, toFuel } from '../core/fuel';
 import { decimal, escapeHtml } from '../core/format';
-import { today } from '../core/dates';
+import { FIRST_DAY, today } from '../core/dates';
 import { splitHours } from '../core/hours';
+import { typedValue } from '../core/number';
 import { car, state, type DayField, type PromoField } from './state';
 
 export type HourField = 'uH' | 'nH';
@@ -19,10 +20,10 @@ const LABELS: Record<Exclude<DayField, HourField>, string> = {
   dOut: 'Extras R$',
 };
 
-/** Number field bound to a draft field. The km/L field shows the car's default as a hint. */
+/** Number field bound to a draft field. It's a text box because number boxes read "1.234,56" as 1.23456. The km/L field shows the car's default as a hint. */
 export function numberField(k: Exclude<DayField, HourField>, label = LABELS[k]): string {
   const hint = k === 'dKml' ? `placeholder="${decimal(baseKmPerLiter(toFuel(state.draft.dComb), carOfDay(state.draft, car())))}"` : 'placeholder="0"';
-  return `<label>${label}<input data-k="${k}" type="number" step="1" min="0" inputmode="decimal" value="${escapeHtml(state.draft[k] ?? '')}" ${hint}></label>`;
+  return `<label>${label}<input data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${escapeHtml(typedValue(state.draft[k]))}" ${hint}></label>`;
 }
 
 /** Time worked, as separate hours and minutes boxes so "3,4" can't be mistaken for 3h40. */
@@ -47,5 +48,5 @@ export function fuelSelect(label = 'Combustível'): string {
 }
 
 export function dateField(label = 'Data'): string {
-  return `<label>${label}<input data-k="data" type="date" value="${escapeHtml(state.draft.data || today())}"></label>`;
+  return `<label>${label}<input data-k="data" type="date" min="${FIRST_DAY}" max="${today()}" value="${escapeHtml(state.draft.data || today())}"></label>`;
 }

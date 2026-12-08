@@ -1,5 +1,5 @@
 import type { AppResult, CarConfig, DayResult, Days } from './types';
-import { calcDay } from './calc';
+import { appsWithoutKm, calcDay, rateNet } from './calc';
 import { isDateKey, weekdayOf } from './dates';
 
 export interface WeekdayStats {
@@ -37,6 +37,10 @@ export interface Insights {
   /** days with a promotion */
   promoDays: number;
   K: number;
+  /** net per km (null when no km) */
+  pk: number | null;
+  /** days with rides but no km */
+  noKm: number;
   fuel: number;
   man: number;
   out: number;
@@ -82,10 +86,11 @@ export function buildInsights(days: Days, cfg: CarConfig, month = ''): Insights 
       n: rs.length,
       nh: timed.length,
       avg: rs.length ? sum(rs, (r) => r.L) / rs.length : 0,
-      ph: timed.length ? sum(timed, (r) => r.L) / sum(timed, (r) => r.H) : null,
+      ph: timed.length ? sum(timed, (r) => rateNet(r.apps, 'h')) / sum(timed, (r) => r.H) : null,
     };
   });
 
+  const K = total((r) => r.K);
   return {
     n: worked.length,
     week,
@@ -97,7 +102,9 @@ export function buildInsights(days: Days, cfg: CarConfig, month = ''): Insights 
     P: total((r) => r.P),
     promoByApp: [total((r) => promo(r.apps[0])), total((r) => promo(r.apps[1]))],
     promoDays: all.filter((x) => x.r.P > 0).length,
-    K: total((r) => r.K),
+    K,
+    pk: K ? total((r) => rateNet(r.apps, 'k')) / K : null,
+    noKm: all.filter((x) => appsWithoutKm(x.r).length).length,
     fuel: total((r) => r.fuel),
     man: total((r) => r.man),
     out: total((r) => r.out),

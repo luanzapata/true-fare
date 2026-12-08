@@ -17,6 +17,12 @@ export interface LocalStore extends Store {
   loadDays(): Days;
   /** Replaces every saved day (cloud copy, backup, car change). False when the device can't save. */
   saveDays(days: Days): boolean;
+  /** Form not saved yet, so closing the app doesn't lose it. Null clears it. */
+  loadDraft(): Day | null;
+  saveDraft(draft: Day | null): void;
+  /** Dates saved here that haven't reached the cloud. */
+  loadPending(): string[];
+  savePending(keys: string[]): void;
 }
 
 /** Store that syncs across devices and pushes changes made elsewhere. */

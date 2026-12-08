@@ -1,19 +1,21 @@
 import './styles/main.css';
 import { CARS } from './core/cars';
 import { makeBackup, readBackup, type Backup } from './core/backup';
-import { isDateKey, today } from './core/dates';
+import { calcDay, hasData, onlyCosts } from './core/calc';
+import { isAllowedDay, isLatestDay, isRealDate, today } from './core/dates';
 import { baseKmPerLiter, carOfDay, DEFAULT_PRICES, priceOf, toFuel } from './core/fuel';
 import { decimal } from './core/format';
 import { joinHours, parseTime } from './core/hours';
-import { num } from './core/number';
+import { num, parseTyped, typedValue } from './core/number';
 import { pinDays } from './core/pin';
+import { mergeDays } from './core/sync';
 import type { CarConfig, Day, Days } from './core/types';
 import { connectClaudeStore } from './storage/claude';
 import { createLocalStore } from './storage/local';
 import type { CloudStore } from './storage/types';
 import { renderCarList } from './ui/carPicker';
 import { $ } from './ui/dom';
-import { car, DAY_FIELDS, loadDraft, setSave, shownMonth, state, type DayField, type Period, type PromoField, type SummaryPeriod, type Tab } from './ui/state';
+import { car, DAY_FIELDS, draftResult, loadDraft, setSave, shownMonth, state, type DayField, type Period, type PromoField, type SummaryPeriod, type Tab } from './ui/state';
 import type { HourField } from './ui/fields';
 import { renderOutputs, viewHtml } from './ui/tabs';
 
@@ -21,9 +23,57 @@ const local = createLocalStore();
 let cloud: CloudStore | null = null;
 const view = $('view');
 
+/** Dates saved on this device that haven't reached the cloud yet. */
+const pending = new Set(local.loadPending());
+/** Car in use before the picker was opened, for the back button. */
+let carBefore: CarConfig | null = null;
+/** Last day the app was looked at, to notice when the date turns. */
+let lastSeen = today();
+
 function draw(): void {
   view.innerHTML = viewHtml();
   renderOutputs();
+}
+
+/** Opens a day in the form, dropping any unsaved changes. */
+function openDay(key?: string): void {
+  loadDraft(key);
+  local.saveDraft(null);
+}
+
+/** Marks the form as changed and keeps it on the device until it is saved. */
+function touched(): void {
+  state.dirty = true;
+  local.saveDraft(state.draft);
+  setSave('idle');
+}
+
+/** Brings back a form that was left without saving. */
+function restoreDraft(): void {
+  const saved = local.loadDraft();
+  if (!saved || !isRealDate(saved.data ?? '')) return;
+  loadDraft(saved.data);
+  DAY_FIELDS.forEach((f) => (state.draft[f] = num(saved[f]) || ''));
+  state.draft.dComb = toFuel(saved.dComb);
+  if (num(saved.cKmG)) state.draft.cKmG = num(saved.cKmG);
+  if (num(saved.cKmE)) state.draft.cKmE = num(saved.cKmE);
+  state.promo = { uP: !!state.draft.uP, nP: !!state.draft.nP };
+  state.off = onlyCosts(draftResult());
+  state.dirty = true;
+  setSave('idle', 'Ainda não salvo');
+}
+
+/** The driver wants another day in the form. Asks first when that would lose unsaved changes. */
+function goToDay(key: string): void {
+  const from = state.draft.data;
+  if (key === from) state.leavingTo = '';
+  else if (!state.dirty) openDay(key);
+  else if (!state.days[from] && !state.days[key]) {
+    // A new day typed under the wrong date: only the date changes.
+    state.draft.data = key;
+    state.leavingTo = '';
+    touched();
+  } else state.leavingTo = key;
 }
 
 /** Shows the car picker until a car is chosen, then the app. */
@@ -32,6 +82,7 @@ function show(): void {
   $('telaCarro').hidden = ok;
   view.hidden = !ok;
   $('trocar').hidden = !ok;
+  $('voltar').hidden = !carBefore;
   if (ok) {
     $('carNome').textContent = car().nm;
     if (!state.draft.data) loadDraft();
@@ -49,18 +100,51 @@ function saveConfig(): void {
   void cloud?.saveConfig(cfg);
 }
 
+function setPending(key: string, on: boolean): void {
+  if (on) pending.add(key);
+  else pending.delete(key);
+  local.savePending([...pending]);
+}
+
+/** Sends a day to the cloud. Until it gets there, the day stays marked as pending. */
+async function sendDay(key: string, day: Day): Promise<boolean> {
+  setPending(key, true);
+  try {
+    if (!cloud) return false;
+    await cloud.saveDay(key, day);
+  } catch {
+    return false;
+  }
+  // A newer version of the day may have been saved meanwhile.
+  if (state.days[key] === day) setPending(key, false);
+  return true;
+}
+
+function sendPending(): void {
+  if (!cloud) return;
+  pending.forEach((k) => {
+    if (state.days[k]) void sendDay(k, state.days[k]);
+    else setPending(k, false);
+  });
+}
+
 /** Saves a day on the device and, inside Claude, in the cloud. Tells which of them worked. */
 async function persist(key: string, day: Day): Promise<{ device: boolean; synced: boolean }> {
-  const ok = (p: Promise<void>) => p.then(() => true, () => false);
-  const device = await ok(local.saveDay(key, day));
-  const synced = cloud ? await ok(cloud.saveDay(key, day)) : false;
-  return { device, synced };
+  const device = await local.saveDay(key, day).then(() => true, () => false);
+  return { device, synced: await sendDay(key, day) };
 }
 
 async function saveDraft(): Promise<void> {
   const { draft } = state;
   const key = draft.data;
-  if (!isDateKey(key)) return;
+  // The date box can hold a date the app didn't accept (empty, in the future).
+  const dateBox = view.querySelector<HTMLInputElement>('[data-k=data]');
+  const problem = dateBox?.value !== key ? 'Confira a data' : !hasData(draftResult()) ? 'Preencha algum valor' : '';
+  if (problem) {
+    setSave('idle', problem);
+    renderOutputs();
+    return;
+  }
   const day: Day = { data: key, dComb: toFuel(draft.dComb) };
   DAY_FIELDS.forEach((f) => {
     const v = num(draft[f]);
@@ -72,22 +156,30 @@ async function saveDraft(): Promise<void> {
   if (draft.cKmE) day.cKmE = draft.cKmE;
   state.days[key] = day;
 
-  // Remember the last fuel and its price for the next day.
+  // Remember the last fuel and its price for the next day. Fixing an old day doesn't count, nor does a day without rides.
   const cfg = car();
   const fuel = toFuel(day.dComb);
-  if (day.dPr && (cfg.comb !== fuel || priceOf(fuel, cfg) !== day.dPr)) {
+  const driven = Object.keys(state.days).filter((k) => !onlyCosts(calcDay(state.days[k], cfg)));
+  if (day.dPr && driven.includes(key) && isLatestDay(driven, key, today()) && (cfg.comb !== fuel || priceOf(fuel, cfg) !== day.dPr)) {
     cfg.comb = fuel;
     cfg.pr = { ...DEFAULT_PRICES, ...(cfg.pr || {}), [fuel]: day.dPr as number };
     saveConfig();
   }
 
+  state.dirty = false;
+  state.leavingTo = '';
   setSave('saving');
   draw();
   const { device, synced } = await persist(key, day);
   // The driver changed something meanwhile: keep the button as "Salvar".
   if (state.save !== 'saving') return;
-  if (!device && !synced) setSave('error', 'Não deu para salvar');
-  else setSave('saved', cloud && !synced ? 'Salvo só neste aparelho' : '');
+  if (!device && !synced) {
+    state.dirty = true;
+    setSave('error', 'Não deu para salvar');
+  } else {
+    local.saveDraft(null);
+    setSave('saved', cloud && !synced ? 'Salvo só neste aparelho' : '');
+  }
   renderOutputs();
 }
 
@@ -104,7 +196,8 @@ async function deleteDraft(): Promise<void> {
     return;
   }
   delete state.days[key];
-  loadDraft();
+  setPending(key, false);
+  openDay();
   state.month = key.slice(0, 7);
   openTab('mes');
 }
@@ -115,10 +208,8 @@ async function saveMany(days: Days): Promise<boolean> {
   const device = local.saveDays(all);
   if (!device && !cloud) return false;
   state.days = all;
-  const store = cloud;
-  if (!store) return true;
-  const sent = await Promise.allSettled(Object.entries(days).map(([k, d]) => store.saveDay(k, d)));
-  return device || sent.every((s) => s.status === 'fulfilled');
+  const sent = await Promise.all(Object.entries(days).map(([k, d]) => sendDay(k, d)));
+  return device || sent.every(Boolean);
 }
 
 function openTab(tab: Tab): void {
@@ -153,10 +244,11 @@ async function applyBackup(b: Backup): Promise<void> {
   if (!(await saveMany(b.days))) return backupNote('Não deu para salvar neste aparelho.');
   if (!state.cfg?.id && b.cfg) {
     state.cfg = b.cfg;
+    carBefore = null;
     saveConfig();
   }
   // Keep what the driver is typing, unless that day came in the backup.
-  if (!state.draft.data || b.days[state.draft.data]) loadDraft(state.draft.data);
+  if (!state.draft.data || b.days[state.draft.data]) openDay(state.draft.data);
   const keys = Object.keys(b.days).sort();
   state.month = keys[keys.length - 1].slice(0, 7);
   state.tab = 'mes';
@@ -191,13 +283,21 @@ $('lista').addEventListener('click', (e) => {
     const pinned = pinDays(state.days, prev, today());
     const open = pinned[state.draft.data];
     if (open) Object.assign(state.draft, { cKmG: open.cKmG, cKmE: open.cKmE });
+    if (state.dirty) local.saveDraft(state.draft);
     if (Object.keys(pinned).length) void saveMany(pinned);
   }
+  carBefore = null;
   state.cfg = { id: c.id, nm: c.nm, kmG: c.kmG, kmE: c.kmE, comb: toFuel(prev?.comb), pr: { ...DEFAULT_PRICES, ...(prev?.pr || {}) } };
   saveConfig();
   show();
 });
+$('voltar').onclick = () => {
+  state.cfg = carBefore;
+  carBefore = null;
+  show();
+};
 $('trocar').onclick = () => {
+  carBefore = car();
   state.cfg = { ...car(), id: null };
   show();
   $('busca').focus();
@@ -228,15 +328,15 @@ view.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement | HTMLSelectElement;
   if (t.dataset.time) {
     readTime(t as HTMLInputElement);
-    setSave('idle');
+    touched();
     renderOutputs();
     return;
   }
   const k = t.dataset.k;
   if (!k) return;
   if (k === 'data') {
-    if (isDateKey(t.value)) {
-      loadDraft(t.value);
+    if (isAllowedDay(t.value, today())) {
+      goToDay(t.value);
       draw();
     }
     return;
@@ -246,13 +346,16 @@ view.addEventListener('input', (e) => {
     state.draft.dComb = fuel;
     state.draft.dPr = priceOf(fuel, state.cfg);
     const price = view.querySelector<HTMLInputElement>('[data-k=dPr]');
-    if (price) price.value = String(state.draft.dPr);
+    if (price) price.value = typedValue(state.draft.dPr);
     const kml = view.querySelector<HTMLInputElement>('[data-k=dKml]');
     if (kml) kml.placeholder = decimal(baseKmPerLiter(fuel, carOfDay(state.draft, car())));
   } else {
-    state.draft[k as DayField] = t.value;
+    // What stays in the box is what is counted.
+    const clean = t.value.replace(/[^\d.,]/g, '');
+    if (t.value !== clean) t.value = clean;
+    state.draft[k as DayField] = parseTyped(clean, k !== 'dPr' && k !== 'dKml') || '';
   }
-  setSave('idle');
+  touched();
   renderOutputs();
 });
 
@@ -270,6 +373,12 @@ view.addEventListener('click', (e) => {
     draw();
     return;
   }
+  if (b.dataset.off != null) {
+    state.off = !state.off;
+    draw();
+    view.querySelector<HTMLInputElement>(state.off ? '[data-k=dMan]' : '[data-k=uG]')?.focus();
+    return;
+  }
   if (b.dataset.promo) {
     const k = b.dataset.promo as PromoField;
     state.promo[k] = true;
@@ -280,6 +389,8 @@ view.addEventListener('click', (e) => {
   if (b.dataset.tab) {
     // Tapping Mês again goes back to the current month.
     if (state.tab === 'mes' && b.dataset.tab === 'mes') state.month = '';
+    // Hoje always means today, unless another day has unsaved changes.
+    if (b.dataset.tab === 'hoje' && !state.dirty && state.draft.data !== today()) openDay();
     openTab(b.dataset.tab as Tab);
     return;
   }
@@ -313,8 +424,14 @@ view.addEventListener('click', (e) => {
     if (action === 'apply' && state.restore) void applyBackup(state.restore);
     return;
   }
+  if (b.dataset.leave) {
+    if (b.dataset.leave === 'yes') openDay(state.leavingTo);
+    state.leavingTo = '';
+    draw();
+    return;
+  }
   if (b.dataset.edit) {
-    loadDraft(b.dataset.edit);
+    goToDay(b.dataset.edit);
     state.tab = 'hoje';
     draw();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -326,24 +443,42 @@ view.addEventListener('submit', (e) => {
   void saveDraft();
 });
 
+// The app was left open and the date turned: the form goes to the new day.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  sendPending();
+  const now = today();
+  if (now === lastSeen) return;
+  if (!state.dirty && state.draft.data === lastSeen) openDay();
+  lastSeen = now;
+  if (state.cfg?.id) draw();
+});
+window.addEventListener('online', sendPending);
+
 /* ---------- start ---------- */
 state.days = local.loadDays();
 state.cfg = local.loadConfig();
+if (state.cfg) restoreDraft();
 show();
 
 // Inside Claude, sync with the artifact database. In a normal browser this does nothing.
 void connectClaudeStore().then((store) => {
   cloud = store;
+  let first = true;
   store?.watch({
     onConfig(cfg: CarConfig) {
       const had = !!state.cfg?.id;
       state.cfg = cfg;
+      carBefore = null;
       void local.saveConfig(cfg);
       if (!had) show();
     },
     onDays(days) {
-      state.days = days;
-      local.saveDays(days);
+      // Days that haven't reached the cloud stay, and are sent again when it connects.
+      state.days = mergeDays(days, state.days, pending);
+      local.saveDays(state.days);
+      if (first) sendPending();
+      first = false;
       if (state.cfg?.id) {
         // Don't redraw while the driver is typing: only refresh the numbers.
         const a = document.activeElement;

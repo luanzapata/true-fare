@@ -6,6 +6,8 @@ const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 /** Weekdays as a habit: "ganhos mais altos aos sábados". */
 export const ON_WEEKDAYS = ['aos domingos', 'às segundas', 'às terças', 'às quartas', 'às quintas', 'às sextas', 'aos sábados'];
 
+export const FIRST_DAY = '2014-01-01';
+
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Date key (YYYY-MM-DD) in local time. */
@@ -23,6 +25,14 @@ export function isRealDate(key: string): boolean {
   const [y, m, d] = key.split('-').map(Number);
   return dateKey(new Date(y, m - 1, d)) === key;
 }
+
+/** Days the form accepts: from 2014 (Uber's first year in Brazil) up to today. */
+export const isAllowedDay = (key: string, todayKey: string): boolean =>
+  isRealDate(key) && key >= FIRST_DAY && key <= todayKey;
+
+/** True when no other saved day, up to today, comes after `key`. */
+export const isLatestDay = (keys: string[], key: string, todayKey: string): boolean =>
+  !keys.some((k) => k > key && k <= todayKey);
 
 /** Moves a month (YYYY-MM) forward or back: ("2026-01", -1) → "2025-12" */
 export function addMonths(month: string, n: number): string {

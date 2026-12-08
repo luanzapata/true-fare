@@ -17,7 +17,7 @@ _Sample data. The app is in Brazilian Portuguese._
 ## Features
 
 - Pick your car from a list of the models most used by ride-hailing drivers (fuel economy comes pre-filled).
-- **Today** tab: earnings, km and hours for each app, fuel type (regular or premium), price per liter, km/L, maintenance and extras. Net earnings update as you type.
+- **Today** tab: earnings, km and hours for each app, fuel type (regular or premium), price per liter, km/L, maintenance and extras. A day without rides can be saved with costs only. Net earnings update as you type.
 - Optional promotion earnings per app, kept separate from ride earnings.
 - **Month** tab: total net, daily average, net per hour and the list of saved days, with arrows to browse past months.
 - Edit or delete any saved day. Changing cars doesn't alter the net of past days.
@@ -59,10 +59,11 @@ src/
     cars.ts             car list and accent-insensitive search
     insights.ts         weekday averages, promotions and cost totals
     pin.ts              keeps each past day's km/L when the car changes
+    sync.ts             keeps days that have not reached the cloud yet
     backup.ts           backup file: write, validate, read
     dates.ts            date keys and labels (pt-BR)
     format.ts           currency/number formatting, HTML escaping
-    number.ts           parsing of user-typed numbers ("12,5")
+    number.ts           parsing of user-typed numbers ("1.234,56")
     types.ts            shared types
   storage/
     types.ts            Store interface

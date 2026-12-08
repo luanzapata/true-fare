@@ -100,6 +100,9 @@ button:disabled { opacity: .35; cursor: default }
 .main { background: var(--bari); color: var(--bar) }
 .note { margin: 10px 0 0; font-size: 14px }
 .note:empty { display: none }
+.warn { margin: 8px 0 0; font-size: 13px; color: var(--red) }
+.warn:empty { display: none }
+#voltar { margin: 12px 0 0 }
 #jaTenho { margin: 0 0 12px }
 #avisoBackup { margin: 0 0 12px }
 

@@ -1,6 +1,7 @@
 import { dayLabel, ON_WEEKDAYS, today } from '../core/dates';
 import { money } from '../core/format';
 import { buildInsights, ENOUGH, type Insights, type WeekdayStats } from '../core/insights';
+import { noKmHtml } from './notes';
 import { car, state } from './state';
 
 const row = (label: string, value: string, cls = '') => `<div class="a-row"><span>${label}</span><b class="${cls}">${value}</b></div>`;
@@ -34,13 +35,13 @@ function moneyFlow(I: Insights): string {
       ? 'Os gastos passaram dos ganhos neste período.'
       : `De cada R$ 100 que entram, sobram <b>${money((I.L / I.G) * 100)}</b>.`;
   const cost = (label: string, v: number) => (v ? row(label, `− ${money(v)}`) : '');
-  return `<div class="a-sec"><h3>Para onde foi o dinheiro</h3><p class="lead">${left}</p>${row('Corridas', money(I.G - I.P))}${I.P ? row('Promoções', money(I.P)) : ''}${cost('Combustível', I.fuel)}${cost('Manutenção', I.man)}${cost('Extras', I.out)}${row('Limpo', money(I.L), I.L < 0 ? 'neg' : '')}</div>`;
+  return `<div class="a-sec"><h3>Para onde foi o dinheiro</h3><p class="lead">${left}</p>${row('Corridas', money(I.G - I.P))}${I.P ? row('Promoções', money(I.P)) : ''}${cost('Combustível', I.fuel)}${cost('Manutenção', I.man)}${cost('Extras', I.out)}${row('Limpo', money(I.L), I.L < 0 ? 'neg' : '')}${noKmHtml(I.noKm)}</div>`;
 }
 
 /** Resumo tab: best weekdays, promotions and where the money went. */
 export function summaryHtml(): string {
   const I = buildInsights(state.days, car(), state.sum === 'mes' ? today().slice(0, 7) : '');
   if (!I.n || !I.top) return '<div class="a-sec hint">Nenhum dia com ganho salvo neste período.</div>';
-  const records = `${row('Melhor dia', `${dayLabel(I.top.k)} · ${money(I.top.r.L)}`)}${row('Dias rodados', String(I.n))}${I.K ? row('Km rodados', Math.round(I.K).toLocaleString('pt-BR')) + row('Limpo por km', money(I.L / I.K), I.L < 0 ? 'neg' : '') : ''}`;
+  const records = `${row('Melhor dia', `${dayLabel(I.top.k)} · ${money(I.top.r.L)}`)}${row('Dias rodados', String(I.n))}${I.K ? row('Km rodados', Math.round(I.K).toLocaleString('pt-BR')) + row('Limpo por km', money(I.pk ?? 0), (I.pk ?? 0) < 0 ? 'neg' : '') : ''}`;
   return `${habits(I)}${promotions(I)}${moneyFlow(I)}<div class="a-sec"><h3>Seus números</h3>${records}</div>`;
 }
